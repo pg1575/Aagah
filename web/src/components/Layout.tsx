@@ -32,8 +32,8 @@ export function TopBar({ overHero = false }: { overHero?: boolean }) {
   const { t, user, lang, setLang } = useApp()
   return (
     <header className={`topbar${overHero ? ' over-hero' : ''}`}>
-      <Link to="/" className="wordmark" aria-label="Aagah home"><b>Aagah</b><span lang="hi">आगाह</span></Link>
-      <nav className="topnav" aria-label="Main">
+      <Link to="/" className="wordmark" aria-label={t('nav_home_aria')}><b>Aagah</b><span lang="hi">आगाह</span></Link>
+      <nav className="topnav" aria-label={t('nav_main')}>
         <NavLink to="/explore">{t('nav_explore')}</NavLink>
         <NavLink to="/plan">{t('nav_plan')}</NavLink>
         <NavLink to="/trips">{t('nav_trips')}</NavLink>
@@ -42,10 +42,10 @@ export function TopBar({ overHero = false }: { overHero?: boolean }) {
       </nav>
       <div className="spacer" />
       <ThemeSwitch />
-      <button className="lang-toggle" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')} aria-label="Change language">
+      <button className="lang-toggle" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')} aria-label={t('change_language')}>
         {lang === 'en' ? 'हिंदी' : 'English'}
       </button>
-      <Link to="/sos" className="sos-pill" aria-label="SOS: emergency help">SOS</Link>
+      <Link to="/sos" className="sos-pill" aria-label={t('sos_aria')}>SOS</Link>
     </header>
   )
 }
@@ -53,7 +53,7 @@ export function TopBar({ overHero = false }: { overHero?: boolean }) {
 export function BottomNav() {
   const { t } = useApp()
   return (
-    <nav className="bottomnav" aria-label="Main">
+    <nav className="bottomnav" aria-label={t('nav_main')}>
       <NavLink to="/" end><IconHome />{t('nav_home')}</NavLink>
       <NavLink to="/explore"><IconCompass />{t('nav_explore')}</NavLink>
       <NavLink to="/plan"><IconRoute />{t('nav_plan')}</NavLink>
@@ -68,7 +68,7 @@ export function Footer() {
   return (
     <footer className="foot">
       <p>{t('sources')}</p>
-      <p style={{ marginTop: '.5rem' }}>{t('climate_note')} <Link to="/about">How Aagah works</Link></p>
+      <p style={{ marginTop: '.5rem' }}>{t('climate_note')} <Link to="/about">{t('how_works')}</Link></p>
     </footer>
   )
 }
@@ -110,4 +110,10 @@ export function ErrorBox({ error, retry }: { error: unknown; retry?: () => void 
       {retry && <button className="linkbtn" onClick={retry}>{t('retry')}</button>}
     </div>
   )
+}
+
+// Put a React element where {name} sits in a translated sentence.
+export function fill(s: string, name: string, node: ReactNode) {
+  const [a, b = ''] = s.split(`{${name}}`)
+  return <>{a}{node}{b}</>
 }

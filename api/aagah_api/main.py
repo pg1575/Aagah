@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import auth, live, public, push, safety, shop, trips, ai
+from . import admin, auth, facilities, images, live, reports, security, public, push, safety, shop, trips, ai
 from .config import settings
 from .db import init_db
 
@@ -28,12 +28,14 @@ async def lifespan(app: FastAPI):
     init_db()
     auth.prune_sessions()
     stop = asyncio.Event()
-    tasks = []
+    from . import fuzzy
+    tasks = [asyncio.create_task(asyncio.to_thread(fuzzy._index))]      # warm the forgiving-search index
     if settings.background_jobs:
         if settings.live_enabled:
             tasks.append(asyncio.create_task(live.alerts_loop(stop)))
             tasks.append(asyncio.create_task(push.alerts_push_loop(stop)))
         tasks.append(asyncio.create_task(safety.overdue_loop(stop)))
+        tasks.append(asyncio.create_task(security.retention_loop(stop)))
     yield
     stop.set()
     for t in tasks:
@@ -47,13 +49,17 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title='Aagah', version='0.1.0', lifespan=lifespan, docs_url='/api/docs', openapi_url='/api/openapi.json')
 app.add_middleware(GZipMiddleware, minimum_size=800)
-for r in (public.router, auth.router, trips.router, safety.router, push.router, shop.router, ai.router):
+for r in (public.router, auth.router, trips.router, safety.router, push.router, shop.router, ai.router, images.router, admin.router, facilities.router, reports.router):
     app.include_router(r)
 
 
 @app.middleware('http')
 async def security_headers(request: Request, call_next):
+    limited = security.check(request)
+    if limited is not None:
+        return limited
     resp = await call_next(request)
+    security.headers(request, resp)
     resp.headers.setdefault('X-Content-Type-Options', 'nosniff')
     resp.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     resp.headers.setdefault('Permissions-Policy', 'geolocation=(self), camera=(), microphone=()')

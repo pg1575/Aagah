@@ -6,7 +6,7 @@ import { loadSceneData, type Metric } from '../three/data'
 import type { MonsoonScene } from '../three/MonsoonScene'
 
 export function CompactScene({ cell, week, label, metric = 'rainy' }: { cell: number; week: number; label?: string; metric?: Metric }) {
-  const { lite, theme } = useApp()
+  const { lite, theme, t } = useApp()
   const sceneRef = useRef<MonsoonScene | null>(null)
   const ref = useRef<HTMLCanvasElement>(null)
   const [value, setValue] = useState<number | null>(null)
@@ -41,8 +41,8 @@ export function CompactScene({ cell, week, label, metric = 'rainy' }: { cell: nu
   if (lite || failed) return null
   return (
     <div className="compact-scene">
-      <canvas key={rebuild} ref={ref} aria-label={`3D view of rain around ${label ?? 'this place'} in the week of ${weekLabel(week)}`} />
-      <p className="scene-label">{label ? `${label}: ` : ''}rain on {value ?? '…'}% of days in the week of {weekLabel(week)}</p>
+      <canvas key={rebuild} ref={ref} aria-label={t('cs_aria', { label: label ?? t('this_place'), week: weekLabel(week) })} />
+      <p className="scene-label">{t('cs_label', { prefix: label ? `${label}: ` : '', v: value ?? '…', week: weekLabel(week) })}</p>
     </div>
   )
 }

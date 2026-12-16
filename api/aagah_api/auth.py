@@ -14,7 +14,7 @@ from email_validator import EmailNotValidError, validate_email
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from itsdangerous import BadSignature, URLSafeTimedSerializer
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
 from . import mailer, sms
@@ -87,6 +87,44 @@ def update_me(body: MePatch, user: User = Depends(require_user)):
         if body.language in ('en', 'hi'):
             u.language = body.language
         return {'user': user_json(u)}
+
+
+DEFAULT_PREFS = {'trip_warnings': True, 'checkin_reminders': True, 'quiet': False, 'quiet_start': 22, 'quiet_end': 7}
+
+
+def prefs_of(u: User | None) -> dict:
+    return {**DEFAULT_PREFS, **((u.prefs if u else None) or {})}
+
+
+def in_quiet_hours(p: dict, at: dt.datetime | None = None) -> bool:
+    """Quiet hours in India time. They hold back non-urgent warnings only; check-in reminders and Severe or
+    Extreme warnings always go through."""
+    if not p.get('quiet'):
+        return False
+    h = (at or now()).astimezone(dt.timezone(dt.timedelta(hours=5, minutes=30))).hour
+    a, b = int(p['quiet_start']), int(p['quiet_end'])
+    return (a <= h or h < b) if a > b else (a <= h < b)
+
+
+class PrefsIn(BaseModel):
+    trip_warnings: bool | None = None
+    checkin_reminders: bool | None = None
+    quiet: bool | None = None
+    quiet_start: int | None = Field(default=None, ge=0, le=23)
+    quiet_end: int | None = Field(default=None, ge=0, le=23)
+
+
+@router.get('/me/prefs')
+def get_prefs(user: User = Depends(require_user)):
+    return prefs_of(user)
+
+
+@router.patch('/me/prefs')
+def set_prefs(body: PrefsIn, user: User = Depends(require_user)):
+    with session() as s:
+        u = s.get(User, user.id)
+        u.prefs = {**prefs_of(u), **body.model_dump(exclude_none=True)}
+        return prefs_of(u)
 
 
 @router.delete('/me')
@@ -264,6 +302,16 @@ def logout(request: Request):
         with session() as s:
             s.execute(delete(SessionRow).where(SessionRow.id == sid))
     resp = JSONResponse({'ok': True})
+    resp.delete_cookie(COOKIE, path='/')
+    return resp
+
+
+@router.post('/auth/logout-all')
+def logout_all(user: User = Depends(require_user)):
+    """Sign out of every device: deletes all of this account's sessions, including this one."""
+    with session() as s:
+        n = s.execute(delete(SessionRow).where(SessionRow.user_id == user.id)).rowcount
+    resp = JSONResponse({'ok': True, 'sessions_ended': n})
     resp.delete_cookie(COOKIE, path='/')
     return resp
 

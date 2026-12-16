@@ -21,7 +21,7 @@ export default function Trips() {
     return (
       <Page title={t('nav_trips')} narrow>
         <h1>{t('nav_trips')}</h1>
-        <p className="muted" style={{ margin: '.5rem 0 1rem' }}>Sign in to keep your trips, get warnings for them, check in with family and save them for offline use.</p>
+        <p className="muted" style={{ margin: '.5rem 0 1rem' }}>{t('trips_signin')}</p>
         <div className="actions"><Link className="btn primary" to="/signin?next=/trips">{t('nav_signin')}</Link><Link className="btn" to="/plan">{t('nav_plan')}</Link></div>
       </Page>
     )
@@ -33,11 +33,11 @@ export default function Trips() {
     <Page title={t('nav_trips')}>
       <div className="section-head"><h1>{t('nav_trips')}</h1><Link className="btn primary" to="/plan">{t('nav_plan')}</Link></div>
       {error ? <ErrorBox error={error} /> : trips === null ? <Loading /> : trips.length === 0 ? (
-        <p className="empty">No trips yet. Plan one and save it here.</p>
+        <p className="empty">{t('trips_none')}</p>
       ) : (
         <>
-          {upcoming.length > 0 && <TripList title="Coming up" trips={upcoming} />}
-          {past.length > 0 && <TripList title="Past trips" trips={past} />}
+          {upcoming.length > 0 && <TripList title={t('trips_upcoming')} trips={upcoming} />}
+          {past.length > 0 && <TripList title={t('trips_past')} trips={past} />}
         </>
       )}
     </Page>
@@ -45,6 +45,7 @@ export default function Trips() {
 }
 
 function TripList({ title, trips }: { title: string; trips: TripSummary[] }) {
+  const { t } = useApp()
   return (
     <section className="section">
       <h2>{title}</h2>
@@ -53,7 +54,7 @@ function TripList({ title, trips }: { title: string; trips: TripSummary[] }) {
           <li key={x.id}>
             <div className="grow">
               <Link to={`/trips/${x.id}`} className="k" style={{ fontSize: '1.1rem' }}>{x.title}</Link>
-              <p className="small muted">{fmtRange(x.start, x.end)} · {x.destination.state}{x.shared ? ' · shared with family' : ''}</p>
+              <p className="small muted">{fmtRange(x.start, x.end)} · {x.destination.state}{x.shared ? ` · ${t('trips_shared')}` : ''}</p>
             </div>
             <LevelPill level={x.level} />
           </li>

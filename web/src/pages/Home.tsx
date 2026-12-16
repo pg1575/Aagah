@@ -16,7 +16,7 @@ export default function Home() {
   const [best, setBest] = useState<Place[] | null>(null)
   const month = new Date().getMonth()
 
-  useEffect(() => { document.title = 'Aagah: travel India forewarned' }, [])
+  useEffect(() => { document.title = t('home_doc_title') }, [t])
   useEffect(() => {
     api<{ places: Place[] }>(`/api/places?month=${month + 1}&limit=8`).then((r) => setBest(r.places)).catch(() => setBest([]))
   }, [month])
@@ -50,7 +50,7 @@ export default function Home() {
             <Link to={`/explore?month=${month + 1}`}>{t('see_all')}</Link>
           </div>
           {best === null ? <div className="skeleton" style={{ height: 160 }} /> : <PlaceGrid places={best} showDistance={false} />}
-          <p className="hint" style={{ marginTop: '.6rem' }}>Ranked by how well known a place is and how comfortable its weather usually is this month.</p>
+          <p className="hint" style={{ marginTop: '.6rem' }}>{t('home_ranked')}</p>
         </section>
 
         <section className="section">
@@ -63,7 +63,7 @@ export default function Home() {
             <li><IconShield /><span>{t('feat_safety')}</span></li>
             <li><IconBag /><span>{t('feat_kit')}</span></li>
           </ul>
-          <div className="actions"><Link to="/plan" className="btn primary">{t('hero_plan')}</Link><Link to="/sos" className="btn">Emergency help</Link></div>
+          <div className="actions"><Link to="/plan" className="btn primary">{t('hero_plan')}</Link><Link to="/sos" className="btn">{t('home_emergency')}</Link></div>
         </section>
       </main>
       <Footer />

@@ -34,6 +34,7 @@ class User(Base):
     name: Mapped[str | None] = mapped_column(String(200))
     google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)
     language: Mapped[str] = mapped_column(String(8), default='en')
+    prefs: Mapped[dict | None] = mapped_column(JSON)      # notification preferences (see auth.DEFAULT_PREFS)
     created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
     trips: Mapped[list['Trip']] = relationship(back_populates='user', cascade='all, delete-orphan')
     contacts: Mapped[list['Contact']] = relationship(back_populates='user', cascade='all, delete-orphan')
@@ -81,6 +82,8 @@ class Trip(Base):
     lat: Mapped[float] = mapped_column()
     lon: Mapped[float] = mapped_column()
     share_token: Mapped[str | None] = mapped_column(String(64), unique=True)
+    share_expires: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    plan_history: Mapped[dict | None] = mapped_column(JSON)     # {'versions': [...older plans], 'pending': proposal}
     created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
     user: Mapped[User] = relationship(back_populates='trips')
@@ -106,9 +109,13 @@ class CheckIn(Base):
     due: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), index=True)
     lat: Mapped[float | None] = mapped_column()
     lon: Mapped[float | None] = mapped_column()
-    status: Mapped[str] = mapped_column(String(16), default='open')     # open, done, alerted, cancelled
+    # open -> due (traveller reminded) -> alerted (contacts told after the grace period); or done / cancelled
+    status: Mapped[str] = mapped_column(String(16), default='open')
     created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
     closed: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    grace_minutes: Mapped[int | None] = mapped_column(Integer, default=30)
+    reminded: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    escalated: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PushSub(Base):
@@ -129,6 +136,60 @@ class TripAlert(Base):
     severity: Mapped[str] = mapped_column(String(16))
     created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
     trip: Mapped[Trip] = relationship(back_populates='alerts')
+
+
+class Notification(Base):
+    """Every message Aagah tries to send. 'accepted' means the provider took it, not that a person read it."""
+    __tablename__ = 'notifications'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    channel: Mapped[str] = mapped_column(String(12))         # email, push, sms
+    purpose: Mapped[str] = mapped_column(String(32))         # checkin_reminder, checkin_overdue, checkin_safe, sos, ...
+    target: Mapped[str] = mapped_column(String(80))          # masked address or endpoint host
+    dedup_key: Mapped[str] = mapped_column(String(160), unique=True)
+    status: Mapped[str] = mapped_column(String(16))          # accepted, logged_only, failed, gone
+    detail: Mapped[str] = mapped_column(Text, default='')
+    attempts: Mapped[int] = mapped_column(Integer, default=1)
+    created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class Report(Base):
+    """A traveller's report of a local problem. Hidden until a moderator publishes it; never shown as official."""
+    __tablename__ = 'reports'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey('users.id', ondelete='SET NULL'), index=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    lat: Mapped[float] = mapped_column()
+    lon: Mapped[float] = mapped_column()
+    place: Mapped[str | None] = mapped_column(String(200))
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default='pending', index=True)   # pending, published, verified, rejected
+    flags: Mapped[str] = mapped_column(String(120), default='')      # e.g. contains_phone, contains_email
+    note: Mapped[str] = mapped_column(Text, default='')              # moderator's note, shown with verified reports
+    created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+    reviewed: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewer: Mapped[str | None] = mapped_column(String(320))
+    expires: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AuditLog(Base):
+    """What staff did in the operations page: who, which action, when."""
+    __tablename__ = 'audit_log'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actor: Mapped[str] = mapped_column(String(320))
+    role: Mapped[str] = mapped_column(String(32))
+    action: Mapped[str] = mapped_column(String(64))
+    detail: Mapped[str] = mapped_column(Text, default='')
+    created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ImageMeta(Base):
+    """Licence and credit for a Wikimedia Commons file, so pages do not ask Commons each time."""
+    __tablename__ = 'image_meta'
+    file: Mapped[str] = mapped_column(String(300), primary_key=True)
+    data: Mapped[dict | None] = mapped_column(JSON)          # None: no usable free image
+    fetched: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 engine = create_engine(settings.database_url, future=True,
@@ -168,8 +229,28 @@ def _migrate() -> None:
             c.exec_driver_sql('CREATE INDEX ix_users_phone ON users (phone)')
 
 
+# columns added after the first release: (table, column, SQL type). New nullable columns only.
+_ADDED = [('users', 'prefs', 'JSON'), ('trips', 'share_expires', 'TIMESTAMP'), ('trips', 'plan_history', 'JSON'),
+          ('checkins', 'grace_minutes', 'INTEGER'), ('checkins', 'reminded', 'TIMESTAMP'),
+          ('checkins', 'escalated', 'TIMESTAMP')]
+
+
+def _add_columns() -> None:
+    insp = inspect(engine)
+    tables = set(insp.get_table_names())
+    with engine.begin() as c:
+        for table, col, typ in _ADDED:
+            if table in tables and col not in {x['name'] for x in insp.get_columns(table)}:
+                if typ == 'JSON' and engine.dialect.name == 'postgresql':
+                    typ = 'JSONB'
+                if typ == 'TIMESTAMP' and engine.dialect.name == 'postgresql':
+                    typ = 'TIMESTAMP WITH TIME ZONE'
+                c.exec_driver_sql(f'ALTER TABLE {table} ADD COLUMN {col} {typ}')
+
+
 def init_db() -> None:
     _migrate()
+    _add_columns()
     Base.metadata.create_all(engine)
 
 

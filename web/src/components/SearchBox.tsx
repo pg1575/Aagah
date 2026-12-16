@@ -1,12 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { api, type SearchHit } from '../lib/api'
 import { IconSearch } from './icons'
+import { useApp } from '../lib/app'
+import type { Key } from '../lib/strings'
 
-const KIND: Record<string, string> = { pin: 'PIN', district: 'District', town: 'Town', place: 'Place' }
+const KIND: Record<string, Key> = { pin: 'search_pin', district: 'search_district', town: 'kind_destination', place: 'place', state: 'search_state' }
 
-export function SearchBox({ onSelect, placeholder, label, autoFocus = false, initial = '', className = '' }: {
+export function SearchBox({ onSelect, placeholder, label, autoFocus = false, initial = '', className = '', places = false }: {
   onSelect: (hit: SearchHit) => void; placeholder: string; label?: string; autoFocus?: boolean; initial?: string; className?: string
+  /** only places a trip can go to (no states) */ places?: boolean
 }) {
+  const { t } = useApp()
   const [q, setQ] = useState(initial)
   const [hits, setHits] = useState<SearchHit[]>([])
   const [open, setOpen] = useState(false)
@@ -27,7 +31,7 @@ export function SearchBox({ onSelect, placeholder, label, autoFocus = false, ini
       const n = ++seq.current
       try {
         const r = await api<{ results: SearchHit[] }>(`/api/search?q=${encodeURIComponent(s)}&limit=8`)
-        if (n === seq.current) { setHits(r.results); setActive(0); setOpen(true) }
+        if (n === seq.current) { setHits(places ? r.results.filter((h) => h.kind !== 'state') : r.results); setActive(0); setOpen(true) }
       } catch { /* offline: keep old results */ }
     }, 160)
     return () => window.clearTimeout(timer.current)
@@ -59,8 +63,8 @@ export function SearchBox({ onSelect, placeholder, label, autoFocus = false, ini
             {hits.map((h, i) => (
               <li key={`${h.kind}-${h.ref}-${i}`} role="option" aria-selected={i === active}
                 onMouseDown={(e) => { e.preventDefault(); choose(h) }} onMouseEnter={() => setActive(i)}>
-                <span className="kind">{KIND[h.kind]}</span>
-                <span><b>{h.label}</b> <span className="sub">{h.sub}</span></span>
+                <span className="kind">{KIND[h.kind] ? t(KIND[h.kind]) : ''}</span>
+                <span><b>{h.label}</b> <span className="sub">{h.sub}</span>{h.fuzzy && <span className="sub"> · {t('did_you_mean')}</span>}</span>
               </li>
             ))}
           </ul>
@@ -72,6 +76,7 @@ export function SearchBox({ onSelect, placeholder, label, autoFocus = false, ini
 
 export function hitTarget(h: SearchHit): string {
   if (h.kind === 'place') return `/p/${h.ref}`
+  if (h.kind === 'state') return `/explore?state=${encodeURIComponent(h.label)}`
   const [pin, name] = h.ref.split('|')
   return name ? `/d/${pin}?name=${encodeURIComponent(name)}` : `/d/${pin}`
 }

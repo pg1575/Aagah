@@ -6,7 +6,9 @@ import datetime as dt
 import numpy as np
 from fastapi import APIRouter, HTTPException, Query
 
-from . import climate, geo, live, planner
+from pydantic import BaseModel, Field
+
+from . import climate, geo, journey, live, planner
 
 router = APIRouter(prefix='/api')
 
@@ -24,7 +26,14 @@ EMERGENCY = [
 
 @router.get('/health')
 def health():
-    return {'ok': True, 'warnings_cached': len(live.STORE.alerts), 'warnings_updated': live.STORE.updated}
+    return {'ok': True, 'warnings_cached': len(live.STORE.alerts), 'warnings_updated': live.STORE.updated,
+            'sources': {k: h.status for k, h in live.SOURCES.items()}}
+
+
+@router.get('/sources')
+def sources():
+    """Health of each outside source, so the app can say when data may be out of date."""
+    return {'sources': [h.public() for h in live.SOURCES.values()]}
 
 
 @router.get('/search')
@@ -102,12 +111,20 @@ async def forecast(lat: float = Query(ge=6, le=38), lon: float = Query(ge=66, le
 
 @router.get('/alerts')
 async def alerts(lat: float | None = Query(None, ge=6, le=38), lon: float | None = Query(None, ge=66, le=100),
-                 shapes: bool = False, limit: int = Query(60, ge=1, le=300)):
+                 shapes: bool = False, limit: int = Query(60, ge=1, le=300),
+                 status: str = Query('active', pattern='^(active|cancelled)$')):
+    """Official warnings. `stale` true means the feed could not be read recently: an empty list then does NOT mean
+    that no warning is in force."""
     if not live.STORE.updated:
         await live.STORE.refresh()
-    items = live.STORE.at(lat, lon) if lat is not None and lon is not None else live.STORE.active()
-    return {'alerts': [a.public(with_shape=shapes) for a in items[:limit]], 'updated': live.STORE.updated,
-            'source': 'NDMA SACHET (Common Alerting Protocol)'}
+    if status == 'cancelled':
+        items = sorted(live.STORE.cancelled.values(), key=lambda a: a.cancelled or '', reverse=True)
+    elif lat is not None and lon is not None:
+        items = live.STORE.at(lat, lon)
+    else:
+        items = live.STORE.active()
+    return {'alerts': [a.public(with_shape=shapes) for a in items[:limit]], 'total': len(items),
+            **live.STORE.freshness(), 'source': 'NDMA SACHET (Common Alerting Protocol)'}
 
 
 @router.get('/route')
@@ -154,3 +171,32 @@ async def plan(req: planner.PlanIn):
         return await planner.make_plan(req)
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+class JourneyIn(BaseModel):
+    origin: str
+    destination: str
+    depart: dt.datetime                      # local time in India if no offset is given
+    vehicle: str = Field(default='car', pattern='^(car|motorcycle)$')
+    children: int = Field(default=0, ge=0, le=20)
+    seniors: int = Field(default=0, ge=0, le=20)
+    alternatives: bool = True
+
+
+@router.post('/journey')
+async def journey_risk(body: JourneyIn):
+    """Risk along each road route at the times the traveller would be there."""
+    a, b = planner.resolve(body.origin), planner.resolve(body.destination)
+    if not a or not b:
+        raise HTTPException(404, 'Choose both places from the search list.')
+    if geo.km(a.lat, a.lon, b.lat, b.lon) < 5:
+        raise HTTPException(400, 'Those places are too close together for a road journey.')
+    depart = body.depart if body.depart.tzinfo else body.depart.replace(tzinfo=journey.IST)
+    now = dt.datetime.now(journey.IST)
+    if depart < now - dt.timedelta(hours=2) or depart > now + dt.timedelta(days=60):
+        raise HTTPException(400, 'Pick a departure time from now to 60 days ahead.')
+    r = await journey.analyse(a, b, depart, children=body.children, seniors=body.seniors, vehicle=body.vehicle,
+                              alternatives=body.alternatives)
+    if r is None:
+        raise HTTPException(503, 'Road routing is not available right now, so the journey cannot be checked.')
+    return r

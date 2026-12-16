@@ -1,3 +1,5 @@
+import type { Key } from './strings'
+
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 export function weekLabel(i: number): string {
@@ -19,8 +21,16 @@ export function fmtDate(iso: string, opts: Intl.DateTimeFormatOptions = { day: '
   return d.toLocaleDateString('en-IN', opts)
 }
 
+// Trip, warning and forecast times are India times: always show them in IST, wherever the viewer is
+// (family abroad open shared links too).
+export const IST = 'Asia/Kolkata'
+
 export function fmtDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+  return new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: IST })
+}
+
+export function fmtTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: IST })
 }
 
 export function fmtRange(a: string, b: string): string {
@@ -46,4 +56,10 @@ export const KIND_LABEL: Record<string, string> = {
 
 export const HELP_LABEL: Record<string, string> = {
   hospital: 'Hospital', clinic: 'Clinic', pharmacy: 'Pharmacy', police: 'Police', fire: 'Fire station', rail: 'Railway station', airport: 'Airport', bus: 'Bus station',
+  fuel: 'Fuel', toilets: 'Toilets', charging: 'EV charging',
 }
+
+// Translated labels: KIND_LABEL and HELP_LABEL say which kinds exist; the words come from strings.ts.
+export type TFn = (k: Key, vars?: Record<string, string | number>) => string
+export const kindLabel = (t: TFn, k: string): string => (k in KIND_LABEL ? t(`kind_${k}` as Key) : k)
+export const helpLabel = (t: TFn, k: string): string => (k in HELP_LABEL ? t(`help_${k}` as Key) : k)

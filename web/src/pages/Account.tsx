@@ -2,14 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, type Contact } from '../lib/api'
 import { useApp } from '../lib/app'
-import { ErrorBox, Loading, Page } from '../components/Layout'
+import { NotificationPrefs } from '../components/NotificationPrefs'
+import { ErrorBox, Loading, Page, fill } from '../components/Layout'
 import { subscribePush } from '../lib/offline'
+import type { Key } from '../lib/strings'
 
-const ERRORS: Record<string, string> = {
-  expired: 'That sign-in link has expired or was already used. Send a new one.',
-  google_off: 'Google sign-in is not set up on this server yet. Use an email link.',
-  google_cancelled: 'Google sign-in was cancelled.', google_state: 'Google sign-in took too long. Try again.',
-  google_token: 'Google did not accept the sign-in. Try again.', google_email: 'Your Google account needs a verified email.',
+const ERRORS: Record<string, Key> = {
+  expired: 'acct_err_expired', google_off: 'acct_err_google_off', google_cancelled: 'acct_err_google_cancelled',
+  google_state: 'acct_err_google_state', google_token: 'acct_err_google_token', google_email: 'acct_err_google_email',
 }
 
 export function SignIn() {
@@ -20,7 +20,7 @@ export function SignIn() {
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState<string | null>(null)
   const [devLink, setDevLink] = useState<string | null>(null)
-  const [error, setError] = useState<unknown>(params.get('error') ? new Error(ERRORS[params.get('error')!] ?? 'Sign-in failed.') : null)
+  const [error, setError] = useState<unknown>(params.get('error') ? new Error(t(ERRORS[params.get('error')!] ?? 'acct_err_failed')) : null)
   const [how, setHow] = useState<'phone' | 'email'>('phone')
   const [phone, setPhone] = useState('')
   const [codeSent, setCodeSent] = useState<{ phone: string; minutes: number; dev_code?: string } | null>(null)
@@ -60,18 +60,18 @@ export function SignIn() {
   return (
     <Page title={t('signin_title')} narrow>
       <h1>{t('signin_title')}</h1>
-      <p className="muted" style={{ margin: '.4rem 0 1.2rem' }}>Keep your trips, get warnings for them, and let family know you are safe.</p>
+      <p className="muted" style={{ margin: '.4rem 0 1.2rem' }}>{t('acct_signin_intro')}</p>
       {error ? <ErrorBox error={error} /> : null}
       <div className="panel" style={{ display: 'grid', gap: '1rem' }}>
         {google && <a className="btn primary" href={`/api/auth/google/start?next=${encodeURIComponent(next)}`}>{t('signin_google')}</a>}
-        <div className="seg" role="group" aria-label="How to sign in" style={{ justifySelf: 'start' }}>
+        <div className="seg" role="group" aria-label={t('acct_how')} style={{ justifySelf: 'start' }}>
           <button type="button" aria-pressed={how === 'phone'} onClick={() => setHow('phone')}>{t('signin_with_phone')}</button>
           <button type="button" aria-pressed={how === 'email'} onClick={() => setHow('email')}>{t('signin_with_email')}</button>
         </div>
         {how === 'phone' ? (codeSent ? (
           <form onSubmit={verify} style={{ display: 'grid', gap: '.7rem' }}>
-            <p className="alert-box ok">We sent a code by SMS to <b>{codeSent.phone}</b>. It works for {codeSent.minutes} minutes.</p>
-            {codeSent.dev_code && <p className="hint">Development server, no SMS set up: the code is <b className="tnum">{codeSent.dev_code}</b>.</p>}
+            <p className="alert-box ok">{fill(t('acct_code_sent', { n: codeSent.minutes }), 'phone', <b>{codeSent.phone}</b>)}</p>
+            {codeSent.dev_code && <p className="hint">{fill(t('acct_dev_code'), 'code', <b className="tnum">{codeSent.dev_code}</b>)}</p>}
             <label className="field"><span>{t('code_label')}</span>
               <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus
                 value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={{ letterSpacing: '.3em', fontSize: '1.3rem' }} /></label>
@@ -93,8 +93,8 @@ export function SignIn() {
           </form>
         )) : sent ? (
           <div>
-            <p className="alert-box ok">We sent a sign-in link to <b>{sent}</b>. Open it on this device. It expires in 20 minutes.</p>
-            {devLink && <p className="hint">Development server, no email set up: <a href={devLink} onClick={() => window.setTimeout(refreshUser, 800)}>open the sign-in link</a>.</p>}
+            <p className="alert-box ok">{fill(t('acct_link_sent'), 'email', <b>{sent}</b>)}</p>
+            {devLink && <p className="hint">{t('acct_dev_link')} <a href={devLink} onClick={() => window.setTimeout(refreshUser, 800)}>{t('acct_open_link')}</a>.</p>}
           </div>
         ) : (
           <form onSubmit={submit} style={{ display: 'grid', gap: '.7rem' }}>
@@ -103,7 +103,7 @@ export function SignIn() {
           </form>
         )}
       </div>
-      <p className="hint" style={{ marginTop: '1rem' }}>We use your number or email only to sign you in and to send messages you set up, like check-in alerts. You can delete your account at any time.</p>
+      <p className="hint" style={{ marginTop: '1rem' }}>{t('acct_privacy')}</p>
     </Page>
   )
 }
@@ -118,7 +118,7 @@ export default function Account() {
 
   useEffect(() => { if (user) api<{ contacts: Contact[] }>('/api/contacts').then((r) => setContacts(r.contacts)).catch(setError) }, [user])
   if (loading) return <Page><Loading /></Page>
-  if (!user) return <Page narrow><p>Sign in to manage your account.</p><div className="actions"><Link className="btn primary" to="/signin?next=/account">{t('nav_signin')}</Link></div>
+  if (!user) return <Page narrow><p>{t('acct_signin_manage')}</p><div className="actions"><Link className="btn primary" to="/signin?next=/account">{t('nav_signin')}</Link></div>
     <Prefs lang={lang} setLang={setLang} lite={lite} setLite={setLite} /></Page>
 
   async function add(e: FormEvent) {
@@ -135,7 +135,7 @@ export default function Account() {
     setContacts((contacts ?? []).filter((c) => c.id !== id))
   }
   async function deleteAccount() {
-    if (!window.confirm('Delete your account, trips and contacts? This cannot be undone.')) return
+    if (!window.confirm(t('acct_delete_confirm'))) return
     await api('/api/me', { method: 'DELETE' })
     await signOut()
     nav('/')
@@ -149,35 +149,40 @@ export default function Account() {
 
       <section className="section">
         <h2>{t('contacts')}</h2>
-        <p className="muted" style={{ margin: '.3rem 0 .8rem' }}>Up to 5 people who hear from us if you miss a check-in or press SOS. Add an email so we can reach them.</p>
+        <p className="muted" style={{ margin: '.3rem 0 .8rem' }}>{t('acct_contacts_intro')}</p>
         {contacts === null ? <Loading lines={2} /> : contacts.length > 0 && (
           <ul className="list">{contacts.map((c) => (
             <li key={c.id}><div className="grow"><span className="k">{c.name}</span><br /><span className="small muted">{[c.phone, c.email].filter(Boolean).join(' · ')}</span></div>
-              <button className="linkbtn" onClick={() => del(c.id)}>Remove</button></li>))}</ul>
+              <button className="linkbtn" onClick={() => del(c.id)}>{t('remove')}</button></li>))}</ul>
         )}
         <form onSubmit={add} className="panel" style={{ marginTop: '.8rem', display: 'grid', gap: '.7rem' }}>
-          <label className="field"><span>Name</span><input type="text" required maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-          <label className="field"><span>Phone</span><input type="tel" maxLength={32} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
-          <label className="field"><span>Email</span><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
-          <div><button className="btn primary" type="submit">Add contact</button></div>
+          <label className="field"><span>{t('acct_name')}</span><input type="text" required maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+          <label className="field"><span>{t('acct_phone')}</span><input type="tel" maxLength={32} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
+          <label className="field"><span>{t('email')}</span><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
+          <div><button className="btn primary" type="submit">{t('acct_add_contact')}</button></div>
         </form>
       </section>
 
       <section className="section">
         <h2>{t('notifications')}</h2>
-        <p className="muted" style={{ margin: '.3rem 0 .8rem' }}>Get a notification when an official warning covers one of your trips.</p>
+        <p className="muted" style={{ margin: '.3rem 0 .8rem' }}>{t('acct_push_intro')}</p>
         <button className="btn" onClick={async () => {
           const r = await subscribePush().catch(() => 'unsupported' as const)
-          setPush(r === 'ok' ? 'Notifications are on.' : r === 'denied' ? 'Notifications are blocked in your browser settings.' : 'This browser cannot receive notifications.')
+          setPush(r === 'ok' ? t('acct_push_on') : r === 'denied' ? t('acct_push_denied') : t('acct_push_unsupported'))
           if (r === 'ok') api('/api/push/test', { method: 'POST' }).catch(() => undefined)
-        }}>Turn on notifications</button>
+        }}>{t('acct_push_btn')}</button>
         {push && <p className="hint" style={{ marginTop: '.5rem' }}>{push}</p>}
+        <div style={{ marginTop: '.8rem' }}><NotificationPrefs /></div>
       </section>
 
       <Prefs lang={lang} setLang={setLang} lite={lite} setLite={setLite} />
 
       <section className="section">
         <div className="actions"><button className="btn" onClick={async () => { await signOut(); nav('/') }}>{t('sign_out')}</button>
+          <button className="btn" onClick={async () => {
+            if (!window.confirm(t('sign_out_all_confirm'))) return
+            await api('/api/auth/logout-all', { method: 'POST' }).catch(() => undefined); await signOut(); nav('/')
+          }}>{t('sign_out_all')}</button>
           <button className="linkbtn" onClick={deleteAccount}>{t('delete_account')}</button></div>
       </section>
     </Page>

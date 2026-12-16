@@ -90,12 +90,21 @@ def _send(sub: PushSub, payload: dict) -> bool:
         return False
 
 
-async def notify_user(user_id: int, payload: dict) -> int:
+async def notify_user(user_id: int, payload: dict, purpose: str = 'push', key: str | None = None) -> int:
+    """Push to every device of a user; each attempt is logged. Returns how many push services accepted it."""
+    from . import notify
     with session() as s:
         subs = list(s.scalars(select(PushSub).where(PushSub.user_id == user_id)))
     sent = 0
     for sub in subs:
-        sent += await asyncio.to_thread(_send, sub, payload)
+        k = f'{key}:{sub.id}' if key else None
+        if k and notify.already_done(k):
+            continue
+        ok = await asyncio.to_thread(_send, sub, payload)
+        sent += ok
+        if k:
+            notify.record_push(user_id, purpose, sub.endpoint, k, bool(ok),
+                               'push service accepted' if ok else 'push service refused or subscription gone')
     return sent
 
 
@@ -121,18 +130,34 @@ async def match_alerts() -> int:
     pending: list[tuple[int, int, dict]] = []
     with session() as s:
         trips = s.scalars(select(Trip).where(Trip.end >= today, Trip.start <= today + dt.timedelta(days=10))).all()
+        from .auth import in_quiet_hours, prefs_of
+        ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
         for t in trips:
+            p = prefs_of(s.get(User, t.user_id))
+            t0 = dt.datetime.combine(t.start, dt.time(0), tzinfo=ist)
+            t1 = dt.datetime.combine(t.end, dt.time(23, 59), tzinfo=ist)
             hits = {}
             for lat, lon in _trip_points(t):
                 for a in live.STORE.at(lat, lon):
-                    hits[a.id] = a
-            for a in hits.values():
+                    if a.overlaps(t0, t1):          # only warnings valid while the trip is on
+                        hits[a.id] = a
+            on_route = {a.id for lat, lon in _trip_points(t)[1:] for a in live.STORE.at(lat, lon)}
+            for a in live.collapse(list(hits.values())):
+                urgent = a.severity in ('Severe', 'Extreme')
+                if not p['trip_warnings'] and not urgent:
+                    continue                        # turned off (Severe and Extreme still come through)
+                if in_quiet_hours(p) and not urgent:
+                    continue                        # held back: matched again after quiet hours if still in force
                 if record_alert(s, t, a):
-                    pending.append((t.user_id, t.id, {'title': f'{a.event or "Warning"}: {t.title}',
-                                                      'body': a.headline or a.description[:180],
-                                                      'url': f'/trips/{t.id}'}))
-    for uid, _, payload in pending:
-        sent += await notify_user(uid, payload)
+                    where = 'part of your planned route' if a.id in on_route and not a.covers(t.lat, t.lon) \
+                        else 'your destination'
+                    pending.append((t.user_id, t.id, {
+                        'title': f'{a.event or "Official warning"} ({a.severity}): {t.title}',
+                        'body': f'An official warning now covers {where}. Review your journey before you go. '
+                                f'{a.headline or a.description[:160]}',
+                        'url': f'/trips/{t.id}', 'alert_id': a.id}))
+    for uid, tid, payload in pending:
+        sent += await notify_user(uid, payload, 'trip_warning', f"trip_warning:{tid}:{payload['alert_id']}")
     return len(pending)
 
 

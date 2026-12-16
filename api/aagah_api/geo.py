@@ -102,6 +102,9 @@ def search(q: str, limit: int = 12) -> list[dict]:
     words = _FTS_SAFE.sub(' ', q).split()
     if not words:
         return []
+    ql0 = q.lower()
+    state_hits = [{'kind': 'state', 'label': st, 'sub': 'State or union territory', 'ref': f'state:{st}'}
+                  for st in states() if st.lower().startswith(ql0) or (len(ql0) >= 4 and ql0 in st.lower())][:2]
     match = ' '.join(f'"{w}"*' for w in words)
     rows = db().execute(
         'SELECT label, sub, kind, ref, weight, bm25(search) AS rank FROM search WHERE search MATCH ? '
@@ -118,6 +121,18 @@ def search(q: str, limit: int = 12) -> list[dict]:
         out.append({'kind': r['kind'], 'label': r['label'], 'sub': r['sub'], 'ref': ref})
         if len(out) >= limit:
             break
+    if state_hits:
+        out = (state_hits + out)[:limit]
+    if len(q) >= 3:
+        from . import fuzzy
+        seen_ = {(o['label'].lower(), o['sub']) for o in out}
+        # a well-known place spelt another way (Kulu -> Kullu, Simla -> Shimla) goes first, unless it was typed exactly
+        top = [h for h in fuzzy.same_sound(q) if (h['label'].lower(), h['sub']) not in seen_]
+        if top and not (out and out[0]['label'].lower() == q.lower()):
+            out = (top[:2] + out)[:limit]
+            seen_ |= {(h['label'].lower(), h['sub']) for h in top[:2]}
+        if len(out) < min(3, limit):                         # misspelt: forgiving search fills the list
+            out += fuzzy.search(q, limit - len(out), exclude=seen_)
     return out
 
 
@@ -197,10 +212,15 @@ HELP_MIX = {'hospital': 3, 'police': 2, 'clinic': 2, 'pharmacy': 2, 'fire': 1, '
 
 
 def help_mix(lat: float, lon: float, radius_km: float = 80, mix: dict[str, int] | None = None) -> list[dict]:
-    """The nearest few of each kind of help, so a list is not all clinics in a city."""
+    """The nearest few of each kind of help, so a list is not all clinics in a city. Medical, police and fire come
+    from the facilities file (with address and hours) when it is installed; rail and airports from GeoNames."""
+    from . import facilities
     out: list[dict] = []
     for kind, n in (mix or HELP_MIX).items():
-        out += help_near(lat, lon, [kind], limit=n, radius_km=radius_km if kind not in ('airport', 'rail') else 200)
+        r = radius_km if kind not in ('airport', 'rail') else 200
+        found = facilities.near(lat, lon, [kind], limit=n, radius_km=r) if (
+            facilities.available() and kind in facilities.KIND_LABEL) else []
+        out += found or help_near(lat, lon, [kind], limit=n, radius_km=r)
     out.sort(key=lambda r: r['distance_km'])
     return out
 
