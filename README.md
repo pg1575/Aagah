@@ -15,6 +15,7 @@ It is an installable web app (PWA) for Android, iPhone and laptops, with a Pytho
 | Search | 19,238 PIN codes, 155,000 post-office towns, every district, and 18,000 places from Wikidata, in English and Hindi names. |
 | Destination | The year at that place (52-week strips), weather-wise best months, a 16-day forecast, official warnings in force there, a map with the district outline, places nearby and help nearby. |
 | Explore | Places whose weather is usually comfortable in a chosen month, by state and kind, ranked by how well known they are. |
+| Journey | For road trips: when you will reach each place on the way (every ~75 km), the forecast for that hour, official warnings valid on that stretch at that time, fog, rain, snow, ice, wind, heat, darkness on hill roads and long drives, with route options. The overall risk is the most serious finding, never an average, and road status is always marked as not checked. |
 | Plan | A rules-based plan (no AI): risk level and plain notes; day-by-day stops grouped by distance; indoor stops on wet days; rest days at altitude; snowbound passes left out in winter; long drives split with a night on the way; road route checked for hill and heavy-rain stretches and warnings; packing list; trip kit. |
 | Trips | Save trips, refresh forecast and warnings, share a view-only family link, check in with a timer that emails your contacts if you're overdue, and save an offline trip pack. |
 | SOS | Call 112, share your location by WhatsApp or SMS, email your contacts, nearest hospitals and police, all emergency numbers. Works offline once opened. |
@@ -45,7 +46,9 @@ python -m stub_server.instamart_stub      # from the repo root, serves http://12
 
 Open http://localhost:8000. Without SMTP settings, sign-in links appear on screen in development mode.
 
-Tests: `cd api && pytest -q` (33 tests; live services are replaced by recorded responses in `api/tests/fixtures`).
+Tests: `cd api && pytest -q` (52 tests; live services are replaced by recorded responses in `api/tests/fixtures`),
+and `node web/e2e/smoke.mjs http://localhost:8000` for browser and SOS checks. Documentation is in `docs/`
+(start with `docs/PROJECT_AUDIT.md` and `docs/FINAL_REPORT.md`).
 
 ## Deploy
 
