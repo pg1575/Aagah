@@ -27,7 +27,8 @@ async def send_code(phone: str, code: str) -> None:
     OUTBOX.append((phone, code))
     del OUTBOX[:-50]
     if not configured():
-        log.warning('No SMS provider set up: sign-in code for %s is %s', phone, code)
+        # Local testing only: the code goes to the server log, with the number masked.
+        log.warning('No SMS provider set up: sign-in code for %s is %s', f'…{phone[-2:]}', code)
         return
     r = await http().post('https://control.msg91.com/api/v5/otp',
                           params={'template_id': settings.msg91_template_id, 'mobile': phone.lstrip('+'),

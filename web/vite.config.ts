@@ -1,8 +1,15 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { execSync } from 'node:child_process'
+
+// Which commit this build came from, shown in the footer so you can tell an old build from a new one.
+let commit = 'dev'
+try { commit = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() } catch { /* not a git checkout */ }
+const built = new Date().toISOString().slice(0, 16).replace('T', ' ')
 
 export default defineConfig({
+  define: { __AAGAH_BUILD__: JSON.stringify(`${commit} · built ${built} UTC`) },
   plugins: [
     react(),
     VitePWA({

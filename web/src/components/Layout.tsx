@@ -70,6 +70,7 @@ export function Footer() {
     <footer className="foot">
       <p>{t('sources')}</p>
       <p style={{ marginTop: '.5rem' }}>{t('climate_note')} <Link to="/about">How Aagah works</Link></p>
+      <p className="muted build-stamp">Version {__AAGAH_BUILD__}</p>
     </footer>
   )
 }

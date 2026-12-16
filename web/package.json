@@ -16,6 +16,7 @@
     "react-router-dom": "7.6.2",
     "three": "0.177.0",
     "workbox-cacheable-response": "^7.3.0",
+    "workbox-core": "^7.3.0",
     "workbox-expiration": "^7.3.0",
     "workbox-precaching": "^7.3.0",
     "workbox-routing": "^7.3.0",

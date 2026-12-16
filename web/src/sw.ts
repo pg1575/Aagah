@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 // Service worker: offline app shell, offline trip packs, map tiles you have seen, and warning notifications.
+import { clientsClaim } from 'workbox-core'
 import { precacheAndRoute, createHandlerBoundToURL, cleanupOutdatedCaches } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { CacheFirst, NetworkFirst, StaleWhileRevalidate } from 'workbox-strategies'
@@ -8,6 +9,9 @@ import { CacheableResponsePlugin } from 'workbox-cacheable-response'
 
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Array<{ url: string; revision: string | null }> }
 
+// A new build takes over at once instead of waiting for every Aagah tab to close; the page reloads into it.
+self.skipWaiting()
+clientsClaim()
 cleanupOutdatedCaches()
 precacheAndRoute(self.__WB_MANIFEST)
 registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//] }))

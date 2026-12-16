@@ -89,12 +89,16 @@ async def forecast(lat: float, lon: float) -> dict | None:
     params = {'latitude': key[0], 'longitude': key[1], 'timezone': 'Asia/Kolkata', 'forecast_days': 16,
               'daily': 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,'
                        'precipitation_probability_max,wind_gusts_10m_max,uv_index_max'}
-    try:
-        r = await http().get(f'{settings.open_meteo_url}/v1/forecast', params=params)
-        r.raise_for_status()
-        d = r.json()['daily']
-    except (httpx.HTTPError, KeyError, ValueError) as e:
-        log.warning('forecast failed: %s', e)
+    d = None
+    for attempt in (1, 2):   # one retry: Open-Meteo sometimes times out once and answers a second later
+        try:
+            r = await http().get(f'{settings.open_meteo_url}/v1/forecast', params=params)
+            r.raise_for_status()
+            d = r.json()['daily']
+            break
+        except (httpx.HTTPError, KeyError, ValueError) as e:
+            log.warning('forecast failed (try %d): %r', attempt, e)
+    if d is None:
         return None
     days = []
     for i, day in enumerate(d['time']):
@@ -284,7 +288,7 @@ async def fetch_alert(ident: str) -> Alert | None:
             if p.status_code == 200:
                 a.polygons = parse_polygon_file(p.text)
     except httpx.HTTPError as e:
-        log.info('alert %s failed: %s', ident, e)
+        log.info('alert %s failed: %r', ident, e)
         return None
     shapes = []
     for ring in a.polygons:

@@ -449,3 +449,4 @@ html[data-lite='1'] *, html[data-lite='1'] *::before, html[data-lite='1'] *::aft
 .map-mode { position: absolute; z-index: 6; right: 16px; top: 108px; font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px;
   border: 1px solid var(--hero-line); background: var(--hero-bar); color: var(--hero-strong); cursor: pointer; }
 .map-mode:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
+.build-stamp { margin-top: .5rem; font-size: 12px; }
