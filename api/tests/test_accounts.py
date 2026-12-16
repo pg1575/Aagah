@@ -76,7 +76,7 @@ def test_warning_on_trip_is_recorded_and_pushed(signed_in, monkeypatch):
     a.expires = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=6)).isoformat()
     live.STORE.alerts['test-alert'] = a
     inside = poly.representative_point()
-    start = dt.date.today() + dt.timedelta(days=2)
+    start = dt.date.today()                               # the trip is on while the warning is valid
     plan = c.post('/api/plan', json={'destination': f'{inside.y},{inside.x}', 'start': str(start), 'days': 3,
                                      'mode': 'train'}).json()
     plan['destination'].update(lat=inside.y, lon=inside.x)
@@ -88,6 +88,11 @@ def test_warning_on_trip_is_recorded_and_pushed(signed_in, monkeypatch):
     assert asyncio.run(push.match_alerts()) == 1
     assert sent and 'Avalanche' in sent[0]['title']
     assert asyncio.run(push.match_alerts()) == 0               # only once per warning
+    later = c.post('/api/plan', json={'destination': f'{inside.y},{inside.x}', 'mode': 'train', 'days': 2,
+                                      'start': str(dt.date.today() + dt.timedelta(days=3))}).json()
+    later['destination'].update(lat=inside.y, lon=inside.x)
+    c.post('/api/trips', json={'plan': later})
+    assert asyncio.run(push.match_alerts()) == 0               # ends before that trip starts: no alert
     assert c.get(f"/api/trips/{trip['id']}").json()['alerts'][0]['id'] == 'test-alert'
     key = c.get('/api/push/key').json()['key']
     assert len(key) > 80 and '=' not in key

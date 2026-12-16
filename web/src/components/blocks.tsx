@@ -1,6 +1,6 @@
 // Building blocks for destination, plan and trip pages.
 import { Link } from 'react-router-dom'
-import type { Alert, ForecastDay, MonthRow, Place, Weeks, HelpPoint } from '../lib/api'
+import type { Alert, Finding, ForecastDay, MonthRow, Place, RiskSummary, Severity, Weeks, HelpPoint } from '../lib/api'
 import { useApp } from '../lib/app'
 import { MONTHS, fmtDate, fmtDateTime, KIND_LABEL, HELP_LABEL, weekIndex, weekLabel } from '../lib/format'
 
@@ -53,39 +53,137 @@ const FLAG_TEXT: Record<string, string> = {
   thunder: 'Thunderstorm', snow: 'Snow', uv: 'Very high UV',
 }
 
-export function ForecastRow({ days }: { days: ForecastDay[] }) {
+// Forecast skill falls with lead time; group the days so the cards say how far to trust them.
+// These are display groups, not accuracy guarantees.
+const HORIZONS: { upto: number; label: string; note: string }[] = [
+  { upto: 3, label: 'Next 3 days', note: 'Most reliable' },
+  { upto: 7, label: 'Days 4 to 7', note: 'Good for planning' },
+  { upto: 10, label: 'Days 8 to 10', note: 'Trend only' },
+  { upto: 16, label: 'Days 11 to 16', note: 'Rough outlook, can change a lot' },
+]
+
+function leadDays(date: string): number {
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  return Math.round((new Date(date + 'T00:00:00').getTime() - today.getTime()) / 86400000) + 1
+}
+
+function ForecastCard({ d }: { d: ForecastDay }) {
+  const danger = d.flags.some((f) => ['heavy_rain', 'very_heavy_rain', 'thunder', 'snow'].includes(f))
+  const warn = !danger && d.flags.length > 0
   return (
-    <div className="forecast" role="list">
-      {days.map((d) => {
-        const danger = d.flags.some((f) => ['heavy_rain', 'very_heavy_rain', 'thunder', 'snow'].includes(f))
-        const warn = !danger && d.flags.length > 0
-        return (
-          <div role="listitem" key={d.date} className={`fday${danger ? ' danger' : warn ? ' warn' : ''}`}>
-            <b>{fmtDate(d.date, { weekday: 'short', day: 'numeric' })}</b>
-            <span className="t">{Math.round(d.tmax)}°<span className="muted" style={{ fontWeight: 600 }}> / {Math.round(d.tmin)}°</span></span>
-            <span style={{ display: 'block' }}>{d.label}</span>
-            <span className="rain">{d.rain_mm >= 0.5 ? `${Math.round(d.rain_mm)} mm` : 'Dry'}{d.rain_chance != null && d.rain_mm >= 0.5 ? ` · ${d.rain_chance}%` : ''}</span>
-            <div>{d.flags.map((f) => <span className="flag" key={f}>{FLAG_TEXT[f] ?? f}</span>)}</div>
-          </div>
-        )
-      })}
+    <div role="listitem" className={`fday${danger ? ' danger' : warn ? ' warn' : ''}`}>
+      <b>{fmtDate(d.date, { weekday: 'short', day: 'numeric' })}</b>
+      <span className="t">{Math.round(d.tmax)}°<span className="muted" style={{ fontWeight: 600 }}> / {Math.round(d.tmin)}°</span></span>
+      <span style={{ display: 'block' }}>{d.label}</span>
+      <span className="rain">{d.rain_mm >= 0.5 ? `${Math.round(d.rain_mm)} mm` : 'Dry'}{d.rain_chance != null && d.rain_mm >= 0.5 ? ` · ${d.rain_chance}%` : ''}</span>
+      <div>{d.flags.map((f) => <span className="flag" key={f}>{FLAG_TEXT[f] ?? f}</span>)}</div>
     </div>
   )
 }
 
-export function WarningsList({ alerts, empty }: { alerts: Alert[]; empty: string }) {
-  if (!alerts.length) return <p className="alert-box ok">{empty}</p>
+export function ForecastRow({ days, source, fetched }: { days: ForecastDay[]; source?: string | null; fetched?: string | null }) {
+  const groups = HORIZONS.map((h, i) => ({ ...h, days: days.filter((d) => {
+    const n = leadDays(d.date); return n <= h.upto && n > (i ? HORIZONS[i - 1].upto : -99)
+  }) })).filter((g) => g.days.length)
   return (
-    <ul className="warnings">
-      {alerts.map((a) => (
-        <li key={a.id} className={`warning ${a.severity}`}>
-          <span className="ev">{a.event || 'Warning'}</span> <span className="meta">{a.severity}{a.urgency ? `, ${a.urgency.toLowerCase()}` : ''}</span>
-          <p>{a.headline}</p>
-          {a.instruction && <p className="small"><b>What to do:</b> {a.instruction}</p>}
-          <p className="meta">{a.area}{a.expires ? `. Until ${fmtDateTime(a.expires)}` : ''}. Issued by {a.sender || 'the authorities'} via NDMA SACHET.</p>
+    <>
+      <div className="forecast-groups">
+        {groups.map((g, i) => (
+          <section key={g.label} className={`fgroup h${i}`} aria-label={`${g.label}: ${g.note}`}>
+            <p className="fgroup-head"><b>{g.label}</b> <span>{g.note}</span></p>
+            <div className="forecast" role="list">{g.days.map((d) => <ForecastCard key={d.date} d={d} />)}</div>
+          </section>
+        ))}
+      </div>
+      {(source || fetched) && (
+        <p className="hint">Forecast, not observed weather. Source: {source ?? 'unknown'}{fetched && fetched !== 'test' ? `, updated ${fmtDateTime(fetched)}` : ''}.
+          {' '}Forecasts further ahead are less certain; check again closer to the day.</p>
+      )}
+    </>
+  )
+}
+
+const SEV_RANK: Record<string, number> = { Extreme: 4, Severe: 3, Moderate: 2, Minor: 1, Unknown: 0 }
+
+export function WarningsList({ alerts, empty, stale, failed }: { alerts: Alert[]; empty: string; stale?: { updated: number } | null; failed?: boolean }) {
+  // Never let a missing or out-of-date feed read as "no warnings".
+  if (failed) return <p className="alert-box soft" role="status">We could not load official warnings just now. This does not mean there are none: check the IMD Mausam or NDMA SACHET app.</p>
+  const staleBox = stale ? (
+    <p className="alert-box soft" role="status">
+      {stale.updated ? `Official warnings last updated ${fmtDateTime(new Date(stale.updated * 1000).toISOString())}. ` : ''}
+      We could not reach the NDMA warning service recently, so this list may be out of date or incomplete.
+    </p>) : null
+  if (!alerts.length) return <>{staleBox ?? <p className="alert-box ok">{empty}</p>}</>
+  return (
+    <>
+      {staleBox}
+      <ul className="warnings">
+        {alerts.map((a) => (
+          <li key={a.id} className={`warning ${a.severity}`}>
+            <span className="ev">{a.event || 'Warning'}</span>{' '}
+            <span className={`sev-tag s${SEV_RANK[a.severity] ?? 0}`} title="Severity as issued by the authority">Issued as {a.severity}</span>
+            {a.urgency && <span className="meta">, {a.urgency.toLowerCase()}</span>}
+            <p>{a.headline}</p>
+            {a.instruction && <p className="small"><b>What to do:</b> {a.instruction}</p>}
+            <p className="meta">{a.area}{a.effective ? `. From ${fmtDateTime(a.effective)}` : ''}{a.expires ? ` until ${fmtDateTime(a.expires)}` : ''}.
+              {' '}Issued by {a.sender || 'the authorities'}, received via NDMA SACHET{a.retrieved ? ` (fetched ${fmtDateTime(a.retrieved)})` : ''}.
+              {a.cancelled ? ` Cancelled ${fmtDateTime(a.cancelled)}.` : ''}</p>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+const SEV_TEXT: Record<Severity, string> = { severe: 'Severe', high: 'High', moderate: 'Moderate', low: 'Low', info: 'Note' }
+const SEV_ICON: Record<Severity, string> = { severe: '‼', high: '!', moderate: '▲', low: '•', info: 'i' }
+const KIND_TEXT: Record<string, string> = { official: 'Official warning', forecast: 'Forecast', climatology: 'Typical weather (record)',
+  terrain: 'Terrain', route: 'Route estimate', data: 'Data limit' }
+
+export function SeverityTag({ level }: { level: Severity }) {
+  return <span className={`sev ${level}`}><span aria-hidden="true">{SEV_ICON[level]}</span> {SEV_TEXT[level]}</span>
+}
+
+export function FindingsList({ findings, max }: { findings: Finding[]; max?: number }) {
+  const shown = max ? findings.slice(0, max) : findings
+  return (
+    <ul className="findings">
+      {shown.map((f, i) => (
+        <li key={i} className={`finding ${f.severity}`}>
+          <div className="fhead"><SeverityTag level={f.severity} /> <b>{f.title}</b>
+            {f.where && <span className="muted small"> · {f.where}</span>}
+            {f.when && <span className="muted small"> · {fmtDateTime(f.when)}</span>}</div>
+          <p className="small">{f.detail}</p>
+          {f.advice && <p className="small"><b>What to do:</b> {f.advice}</p>}
+          <p className="meta">{KIND_TEXT[f.source_kind] ?? f.source_kind}: {f.source}
+            {f.official_severity ? `. Issued as ${f.official_severity}` : ''}{f.confidence && f.source_kind !== 'data' ? `. Confidence: ${f.confidence}` : ''}.</p>
         </li>
       ))}
     </ul>
+  )
+}
+
+export function RiskSummaryBox({ risk }: { risk: RiskSummary }) {
+  const main = risk.findings.filter((f) => f.kind !== 'data')
+  const serious = main.filter((f) => f.severity === 'high' || f.severity === 'severe')
+  return (
+    <section className="risk-box" aria-label="What we found for this trip">
+      <div className="risk-head">
+        <SeverityTag level={risk.overall} />
+        <span>{risk.overall === 'info' || risk.overall === 'low'
+          ? 'Nothing serious found in the data we checked.'
+          : `The most serious thing we found is rated ${SEV_TEXT[risk.overall].toLowerCase()}. The overall rating is always the most serious finding, never an average.`}</span>
+      </div>
+      {serious.length > 0 && <FindingsList findings={serious} />}
+      {main.length > serious.length && (
+        <details><summary>{main.length - serious.length} more finding{main.length - serious.length === 1 ? '' : 's'}</summary>
+          <FindingsList findings={main.filter((f) => !serious.includes(f))} /></details>
+      )}
+      {risk.limitations.length > 0 && (
+        <div className="limits"><b>What we could not check</b>
+          <ul>{risk.limitations.map((f, i) => <li key={i} className="small">{f.title}: {f.detail}</li>)}</ul></div>
+      )}
+    </section>
   )
 }
 

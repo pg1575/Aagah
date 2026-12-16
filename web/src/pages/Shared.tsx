@@ -8,7 +8,7 @@ import { DaysView, Overview } from '../components/PlanView'
 import { WarningsList } from '../components/blocks'
 
 interface SharedTrip {
-  title: string; start: string; end: string; plan: Plan; traveller: string; alerts_now: Alert[]
+  title: string; start: string; end: string; plan: Plan; traveller: string; alerts_now: Alert[]; alerts_fresh?: { stale: boolean; updated: number }
   checkin: { status: string; due: string; note: string; closed: string | null } | null
 }
 
@@ -34,7 +34,7 @@ export default function Shared() {
         </p>
       )}
       <section className="section"><h2>Official warnings at the destination now</h2>
-        <div style={{ marginTop: '.6rem' }}><WarningsList alerts={trip.alerts_now} empty="No official warning covers the destination right now." /></div></section>
+        <div style={{ marginTop: '.6rem' }}><WarningsList alerts={trip.alerts_now} stale={trip.alerts_fresh?.stale ? trip.alerts_fresh : null} empty="No official warning covers the destination right now." /></div></section>
       <section className="section"><h2>The plan</h2><div style={{ marginTop: '.6rem' }}><DaysView plan={trip.plan} /></div></section>
       <section className="section"><Overview plan={trip.plan} /></section>
     </Page>

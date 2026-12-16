@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { api, type Alert, type DestinationData, type Forecast } from '../lib/api'
+import { api, type AlertsResponse, type DestinationData, type Forecast } from '../lib/api'
 import { useApp } from '../lib/app'
 import { KIND_LABEL, metres, weekIndex, weekLabel } from '../lib/format'
 import { ErrorBox, Loading, Page } from '../components/Layout'
@@ -16,7 +16,7 @@ export default function Destination() {
   const [data, setData] = useState<DestinationData | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [forecast, setForecast] = useState<Forecast | null | 'off'>(null)
-  const [alerts, setAlerts] = useState<Alert[] | null>(null)
+  const [alerts, setAlerts] = useState<AlertsResponse | null | 'failed'>(null)
   const [boundary, setBoundary] = useState<GeoJSON.Feature | null>(null)
 
   const load = useCallback(() => {
@@ -30,7 +30,7 @@ export default function Destination() {
     if (!data) return
     const { lat, lon } = data.spot
     api<Forecast>(`/api/forecast?lat=${lat}&lon=${lon}`).then(setForecast).catch(() => setForecast('off'))
-    api<{ alerts: Alert[] }>(`/api/alerts?lat=${lat}&lon=${lon}`).then((r) => setAlerts(r.alerts)).catch(() => setAlerts([]))
+    api<AlertsResponse>(`/api/alerts?lat=${lat}&lon=${lon}`).then(setAlerts).catch(() => setAlerts('failed'))
     api<GeoJSON.Feature>(`/api/boundary?lat=${lat}&lon=${lon}`).then(setBoundary).catch(() => setBoundary(null))
   }, [data])
 
@@ -84,12 +84,12 @@ export default function Destination() {
         <h2>{t('forecast')}</h2>
         {forecast === null ? <div className="skeleton" style={{ height: 120, marginTop: 8 }} /> : forecast === 'off'
           ? <p className="muted">The live forecast is not available right now.</p>
-          : <><ForecastRow days={forecast.days} /><p className="hint">Source: {forecast.source}.</p></>}
+          : <ForecastRow days={forecast.days} source={forecast.source} fetched={forecast.fetched} />}
       </section>
 
       <section className="section">
         <h2>{t('warnings_now')}</h2>
-        {alerts === null ? <div className="skeleton" style={{ height: 60, marginTop: 8 }} /> : <WarningsList alerts={alerts} empty={t('no_warnings')} />}
+        {alerts === null ? <div className="skeleton" style={{ height: 60, marginTop: 8 }} /> : <WarningsList alerts={alerts === 'failed' ? [] : alerts.alerts} failed={alerts === 'failed'} stale={alerts !== 'failed' && alerts.stale ? alerts : null} empty={t('no_warnings')} />}
       </section>
 
       <section className="section">

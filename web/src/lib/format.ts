@@ -19,8 +19,16 @@ export function fmtDate(iso: string, opts: Intl.DateTimeFormatOptions = { day: '
   return d.toLocaleDateString('en-IN', opts)
 }
 
+// Trip, warning and forecast times are India times: always show them in IST, wherever the viewer is
+// (family abroad open shared links too).
+export const IST = 'Asia/Kolkata'
+
 export function fmtDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+  return new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: IST })
+}
+
+export function fmtTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: IST })
 }
 
 export function fmtRange(a: string, b: string): string {

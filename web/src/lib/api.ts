@@ -56,6 +56,32 @@ export interface Alert {
   id: string; event: string; severity: string; urgency: string; certainty: string; headline: string; description: string
   instruction: string; sender: string; area: string; effective: string | null; expires: string | null; sent: string | null
   language: string; polygons?: number[][][]
+  msg_type?: string; category?: string; retrieved?: string; cancelled?: string | null; has_geometry?: boolean
+  official_severity?: string; source?: string
+}
+export interface AlertsResponse {
+  alerts: Alert[]; total: number; updated: number; stale: boolean; source_status: string; last_error: string | null; source: string
+}
+export type Severity = 'info' | 'low' | 'moderate' | 'high' | 'severe'
+export interface Finding {
+  kind: string; severity: Severity; title: string; detail: string; source: string; source_kind: string
+  confidence?: string; where?: string; when?: string; segment?: number; official_severity?: string; alert_id?: string; advice?: string
+}
+export interface RiskSummary { overall: Severity; trip_level: 'low' | 'medium' | 'high'; counts: Record<Severity, number>; findings: Finding[]; limitations: Finding[] }
+export interface Waypoint {
+  n: number; name: string; district: string; state: string; pin: string; lat: number; lon: number; km: number; eta: string
+  elevation: number | null; hill: boolean
+  weather: { kind: 'forecast' | 'typical'; label?: string | null; temp_c?: number | null; rain_mm_h?: number | null; visibility_m?: number | null
+    gust_kmh?: number | null; rainy_pct?: number; heavy_pct?: number; source: string; fetched?: string } | null
+  hospital: HelpPoint | null
+}
+export interface JourneyRoute {
+  index: number; distance_km: number; drive_h: number; total_h: number; arrive: string; hill_km: number; coordinates: number[][]
+  waypoints: Waypoint[]; risk: RiskSummary; alerts: Alert[]; labels: string[]; recommended: boolean; why: string
+}
+export interface Journey {
+  origin: Spot; destination: Spot; depart: string; vehicle: string; routes: JourneyRoute[]; recommended: number; generated: string
+  road_status: { checked: boolean; note: string }; warnings_freshness: { stale: boolean; updated: number }; sources: string[]
 }
 export interface SearchHit { kind: 'pin' | 'district' | 'town' | 'place'; label: string; sub: string; ref: string }
 export interface Signals {
@@ -74,13 +100,13 @@ export interface KitItemOut { key: string; name: string; why: string; group: str
 export interface Plan {
   version: number; request: PlanRequest; destination: Spot; origin: Spot | null; start: string; end: string
   signals: Signals; months: MonthRow[]; best_months: string[]; climate: Weeks; forecast: ForecastDay[]; forecast_source: string | null
-  alerts: Alert[]; route: RouteInfo | null; days: Day[]; packing: { group: string; text: string }[]
+  alerts: Alert[]; route: RouteInfo | null; journey?: Journey | null; risk?: RiskSummary; days: Day[]; packing: { group: string; text: string }[]
   kit: { items: KitItemOut[]; advice: string[] }; places_considered: number
 }
 export interface PlanRequest {
   destination: string; origin?: string | null; start: string; days: number; adults: number; children: number
   seniors: number; mode: 'road' | 'train' | 'flight'; interests: string[]; pace: 'relaxed' | 'balanced' | 'packed'
-  max_altitude_m?: number | null
+  max_altitude_m?: number | null; vehicle?: 'car' | 'motorcycle'; depart_hour?: number | null
 }
 export interface TripSummary {
   id: number; title: string; start: string; end: string; shared: boolean; share_token: string | null

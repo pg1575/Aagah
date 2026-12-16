@@ -137,6 +137,7 @@ def shared_trip(share_token: str):
                                                  'note': last.note,
                                                  'closed': last.closed.isoformat() if last.closed else None}
         d['alerts_now'] = [a.public() for a in live.STORE.at(t.lat, t.lon)]
+        d['alerts_fresh'] = live.STORE.freshness()
         return d
 
 

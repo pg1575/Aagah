@@ -50,6 +50,8 @@ const en = {
   theme: 'Theme', theme_system: 'Match phone', theme_light: 'Light', theme_dark: 'Dark', theme_dark_on: 'Dark theme',
   theme_to_dark: 'Switch to dark theme', theme_to_light: 'Switch to light theme',
   theme_hint: 'Match phone follows your phone’s light or dark setting.',
+  vehicle: 'Vehicle', car: 'Car', motorcycle: 'Motorcycle', depart_time: 'Leave at',
+  depart_hint: 'We check the weather and warnings for when you reach each place on the way.',
   loading: 'Loading…', retry: 'Try again', offline: 'You are offline. Showing what was saved on this phone.',
 } as const
 
@@ -101,6 +103,8 @@ const hi: Partial<Record<Key, string>> = {
   theme: 'थीम', theme_system: 'फ़ोन जैसी', theme_light: 'हल्की', theme_dark: 'गहरी', theme_dark_on: 'गहरी थीम',
   theme_to_dark: 'गहरी थीम पर जाएँ', theme_to_light: 'हल्की थीम पर जाएँ',
   theme_hint: '‘फ़ोन जैसी’ चुनने पर आपके फ़ोन की हल्की या गहरी सेटिंग अपनाई जाती है।',
+  vehicle: 'वाहन', car: 'कार', motorcycle: 'मोटरसाइकिल', depart_time: 'निकलने का समय',
+  depart_hint: 'रास्ते की हर जगह पर पहुँचने के समय का मौसम और चेतावनियाँ हम जाँचते हैं।',
   loading: 'लोड हो रहा है…', retry: 'फिर कोशिश करें', offline: 'आप ऑफ़लाइन हैं। इस फ़ोन पर सहेजी जानकारी दिख रही है।',
 }
 

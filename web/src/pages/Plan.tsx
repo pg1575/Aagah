@@ -15,7 +15,7 @@ const LAST = 'aagah.plan.last'
 type Place = { ref: string; label: string } | null
 interface Last { to: Place; from: Place; form: typeof DEFAULT_FORM; plan: PlanT | null; note: AiNoteT | null; tab: Tab }
 const DEFAULT_FORM = { start: todayISO(14), days: 4, adults: 2, children: 0, seniors: 0, mode: 'road' as PlanRequest['mode'],
-  interests: ['nature', 'heritage', 'spiritual'], pace: 'balanced' as PlanRequest['pace'], max_altitude_m: '' }
+  interests: ['nature', 'heritage', 'spiritual'], pace: 'balanced' as PlanRequest['pace'], max_altitude_m: '', vehicle: 'car' as 'car' | 'motorcycle', depart_hour: '6' }
 
 function readLast(toParam: string | null): Last | null {
   try {
@@ -72,7 +72,8 @@ export default function Plan() {
     try {
       const body: PlanRequest = { destination: to.ref, origin: from?.ref ?? null, start: form.start, days: Number(form.days),
         adults: Number(form.adults), children: Number(form.children), seniors: Number(form.seniors), mode: form.mode,
-        interests: form.interests, pace: form.pace, max_altitude_m: form.max_altitude_m ? Number(form.max_altitude_m) : null }
+        interests: form.interests, pace: form.pace, max_altitude_m: form.max_altitude_m ? Number(form.max_altitude_m) : null,
+        vehicle: form.vehicle, depart_hour: Number(form.depart_hour) }
       const p = await api<PlanT>('/api/plan', { method: 'POST', json: body })
       setPlan(p)
       setNote(null)
@@ -130,7 +131,8 @@ export default function Plan() {
         setTo({ ref: r.destination, label: `${p.destination.name}, ${p.destination.district}` })
         if (p.origin && r.origin) setFrom({ ref: r.origin, label: `${p.origin.name}, ${p.origin.district}` })
         setForm({ start: r.start, days: r.days, adults: r.adults, children: r.children, seniors: r.seniors, mode: r.mode,
-          interests: r.interests, pace: r.pace, max_altitude_m: r.max_altitude_m ? String(r.max_altitude_m) : '' })
+          interests: r.interests, pace: r.pace, max_altitude_m: r.max_altitude_m ? String(r.max_altitude_m) : '',
+          vehicle: r.vehicle ?? 'car', depart_hour: String(r.depart_hour ?? 6) })
         window.scrollTo({ top: 0, behavior: 'smooth' })
       }} />
       <form className="planform panel" onSubmit={submit}>
@@ -156,6 +158,18 @@ export default function Plan() {
             {(['road', 'train', 'flight'] as const).map((m) => <button type="button" key={m} aria-pressed={form.mode === m} onClick={() => setForm({ ...form, mode: m })}>{t(m)}</button>)}
           </div>
         </fieldset>
+        {form.mode === 'road' && (<>
+          <fieldset className="field"><legend>{t('vehicle')}</legend>
+            <div className="seg" role="group">
+              {(['car', 'motorcycle'] as const).map((v) => <button type="button" key={v} aria-pressed={form.vehicle === v} onClick={() => setForm({ ...form, vehicle: v })}>{t(v)}</button>)}
+            </div>
+          </fieldset>
+          <label className="field"><span>{t('depart_time')}</span>
+            <select value={form.depart_hour} onChange={(e) => setForm({ ...form, depart_hour: e.target.value })}>
+              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{new Date(2000, 0, 1, h).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</option>)}
+            </select>
+            <span className="small muted">{t('depart_hint')}</span></label>
+        </>)}
         <fieldset className="field wide"><legend>{t('interests')}</legend>
           <div className="chips">
             {INTERESTS.map((k) => (

@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 from pydantic import BaseModel, Field
 
-from . import climate, geo, live
+from . import climate, geo, journey, live, risk
 from .kit.kit_rules import build_kit
 
 KIND_LABEL = {'nature': 'Nature', 'heritage': 'Heritage', 'spiritual': 'Temples and shrines', 'museum': 'Museums',
@@ -37,6 +37,8 @@ class PlanIn(BaseModel):
     interests: list[str] = Field(default_factory=lambda: ['nature', 'heritage', 'spiritual'])
     pace: str = Field(default='balanced', pattern='^(relaxed|balanced|packed)$')
     max_altitude_m: int | None = Field(default=None, ge=0, le=9000)
+    vehicle: str = Field(default='car', pattern='^(car|motorcycle)$')
+    depart_hour: int | None = Field(default=None, ge=0, le=23)     # local time; default 6 am
 
 
 def resolve(ref: str) -> geo.Spot | None:
@@ -211,10 +213,14 @@ async def make_plan(req: PlanIn) -> dict:
     alerts_now = [a.public() for a in live.STORE.at(dest.lat, dest.lon)]
 
     route = None
+    jr = None
     travel_h = 0.0
     if origin and req.mode == 'road' and geo.km(origin.lat, origin.lon, dest.lat, dest.lon) > 5:
-        route = await route_with_hazards(origin, dest, sig['weeks'])
-        travel_h = route['duration_h'] if route else 0.0
+        jr = await journey.analyse(origin, dest, _departure(req.start, req.depart_hour), children=req.children, seniors=req.seniors,
+                                   vehicle=req.vehicle)
+        if jr:
+            route = _route_from_journey(jr)
+            travel_h = route['duration_h']
 
     # places to see
     hills = bool(flags & {'hills', 'altitude'})
@@ -342,11 +348,14 @@ async def make_plan(req: PlanIn) -> dict:
         sig['notes'].append({'kind': 'altitude', 'text': f"Your plan goes up to about {round(top_stop[1], -1):,.0f} m "
                                                          f"on a day trip ({top_stop[0]}). Sun, cold and thin air are "
                                                          f"much stronger up there."})
+    trip_risk = _trip_risk(sig, req, dest, end, fc, trip_fc, jr)
+    sig['climate_level'] = sig['level']
+    sig['level'] = trip_risk['trip_level']        # one level everywhere: the worst finding
     kit = build_kit(SimpleNamespace(people=people, days=req.days, flags=flags,
                                     notes=[n['text'] for n in sig['notes']], seniors=req.seniors,
                                     children=req.children))
     return {
-        'version': 1,
+        'version': 2,
         'request': req.model_dump(mode='json'),
         'destination': dest.as_dict(),
         'origin': origin.as_dict() if origin else None,
@@ -358,6 +367,8 @@ async def make_plan(req: PlanIn) -> dict:
         'forecast': trip_fc, 'forecast_source': fc['source'] if fc else None,
         'alerts': alerts_now,
         'route': route,
+        'journey': jr,
+        'risk': trip_risk,
         'days': days,
         'packing': _packing(flags, req.mode),
         'kit': {'items': [{'key': i.key, 'name': i.name, 'why': i.why, 'group': i.group, 'quantity': i.quantity,
@@ -365,6 +376,90 @@ async def make_plan(req: PlanIn) -> dict:
                 'advice': kit.advice},
         'places_considered': len(nearby),
     }
+
+
+def _departure(start: dt.date, hour: int | None = None) -> dt.datetime:
+    """The first day's departure: 6 am local unless chosen; never in the past."""
+    t = dt.datetime.combine(start, dt.time(hour if hour is not None else 6), tzinfo=journey.IST)
+    now = dt.datetime.now(journey.IST)
+    return max(t, (now + dt.timedelta(minutes=30)).replace(second=0, microsecond=0))
+
+
+def _route_from_journey(jr: dict) -> dict:
+    """The recommended route in the shape the rest of the app already uses."""
+    r = jr['routes'][jr['recommended']]
+    wet = sum(climate.HEAVY_WARN_PCT <= s['heavy'] for s in r['samples']) * journey.SAMPLE_KM
+    notes = []
+    if r['drive_h'] > 8:
+        notes.append('This is a long drive. Split it across two days, and avoid driving after dark.')
+    if r['hill_km'] > 20:
+        notes.append(f"About {round(r['hill_km'], -1):.0f} km of this route runs through hills above 1,000 m. "
+                     f"Allow extra time and drive in daylight.")
+    if wet > 20 and r['hill_km'] > 20:
+        notes.append('Heavy rain is common on parts of this route in your travel week; hill roads can close after '
+                     'landslides. Check road status and warnings the evening before.')
+    elif wet > 20:
+        notes.append('Heavy rain is common on parts of this route in your travel week. Waterlogging can slow you down.')
+    notes.append(journey.ROAD_STATUS_NOTE)
+    return {'distance_km': r['distance_km'], 'duration_h': r['drive_h'], 'osrm_hours': r['osrm_hours'],
+            'coordinates': r['coordinates'], 'samples': r['samples'], 'hill_km': r['hill_km'], 'wet_km': wet,
+            'notes': notes, 'alerts': r['alerts'], 'source': 'OSRM (OpenStreetMap)'}
+
+
+# matches climate.trip_signals: heavy rain in 1 year in 5 or more -> high; rain, heat, cold, altitude -> medium
+CLIMATE_LEVEL = {'heavy_rain': 'high', 'rain': 'moderate', 'heat': 'moderate', 'cold': 'moderate',
+                 'altitude': 'moderate', 'hills': 'low'}
+
+
+def _trip_risk(sig: dict, req: PlanIn, dest: geo.Spot, end: dt.date, fc: dict | None, trip_fc: list, jr: dict | None):
+    """All findings for the trip: typical weather, the forecast, official warnings at the destination during the
+    trip, the road journey, and what could not be checked. Overall = the worst one."""
+    out: list[risk.Finding] = []
+    for n in sig['notes']:
+        sev = CLIMATE_LEVEL.get(n['kind'], 'low')
+        if n['kind'] == 'heat' and sig['values'].get('hot', 0) >= 60:
+            sev = 'high'
+        out.append(risk.Finding(kind='climate', severity=sev, title=n['kind'].replace('_', ' ').capitalize(),
+                                detail=n['text'], source='IMD gridded data 2000-2025 (typical, not a forecast)',
+                                source_kind='climatology', confidence='medium', where=dest.name))
+    for d in trip_fc:
+        f = set(d['flags'])
+        if f & {'very_heavy_rain', 'thunder', 'snow'} or ('heavy_rain' in f):
+            out.append(risk.Finding(kind='weather', severity='high' if f & {'very_heavy_rain', 'snow'} else 'moderate',
+                                    title=d['label'], detail=f"{d['label']} forecast on {d['date']}: about "
+                                                             f"{d['rain_mm']:.0f} mm of rain.",
+                                    source=fc['source'] if fc else 'forecast', source_kind='forecast',
+                                    confidence='medium' if d['date'] <= (req.start + dt.timedelta(days=6)).isoformat()
+                                    else 'low', where=dest.name, when=d['date']))
+    t0 = dt.datetime.combine(req.start, dt.time(0), tzinfo=journey.IST)
+    t1 = dt.datetime.combine(end, dt.time(23, 59), tzinfo=journey.IST)
+    for a in live.STORE.at(dest.lat, dest.lon):
+        out.append(risk.official_warning_finding(a.public(), valid_when_there=a.overlaps(t0, t1), where=dest.name))
+    if jr:
+        seen = {f.alert_id for f in out if f.alert_id}
+        for f in jr['routes'][jr['recommended']]['risk']['findings']:
+            if f.get('alert_id') and f['alert_id'] in seen or f['kind'] == 'data':
+                continue
+            out.append(risk.Finding(**{k: v for k, v in f.items() if k in risk.Finding.__dataclass_fields__}))
+        for f in jr['routes'][jr['recommended']]['risk']['limitations']:
+            out.append(risk.Finding(**{k: v for k, v in f.items() if k in risk.Finding.__dataclass_fields__}))
+    days_ahead = (req.start - dt.date.today()).days
+    if days_ahead > 15:
+        out.append(risk.Finding(kind='data', severity='info', title='Too early for a forecast',
+                                detail='Your trip starts beyond the 16-day forecast, so this plan uses typical '
+                                       'weather from 26 years of records. Refresh the trip in the last two weeks.',
+                                source='Aagah', source_kind='data', confidence='high'))
+    elif fc is None:
+        out.append(risk.Finding(kind='data', severity='low', title='Live forecast unavailable',
+                                detail='The forecast could not be loaded; the plan uses typical weather only.',
+                                source='Aagah source monitor', source_kind='data'))
+    fresh = live.STORE.freshness()
+    if fresh['stale'] and not any(f.title == 'Official warnings may be out of date' for f in out):
+        out.append(risk.Finding(kind='data', severity='moderate', title='Official warnings may be out of date',
+                                detail='We could not read the NDMA SACHET warning feed recently, so some warnings may '
+                                       'be missing.', source='Aagah source monitor', source_kind='data',
+                                advice='Check sachet.ndma.gov.in or the IMD Mausam app before you go.'))
+    return risk.summarise(out)
 
 
 def summary(plan: dict) -> dict:
