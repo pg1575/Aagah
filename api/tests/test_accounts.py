@@ -41,28 +41,68 @@ def test_trip_lifecycle_and_family_link(signed_in):
     assert c.delete(f"/api/trips/{trip['id']}").json() == {'deleted': True}
 
 
-def test_checkin_alerts_contacts_when_overdue(signed_in):
+def _age_checkin(cid, minutes):
+    with session() as s:                                   # pretend the time has passed
+        s.get(CheckIn, cid).due = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=minutes)
+
+
+def test_checkin_reminds_then_tells_contacts_after_grace(signed_in):
     c = signed_in
     assert c.post('/api/checkins', json={'hours': 2}).status_code == 400        # needs a contact first
     assert c.post('/api/contacts', json={'name': 'Asha', 'email': 'bad'}).status_code == 400
     c.post('/api/contacts', json={'name': 'Asha', 'phone': '+91 98765 43210', 'email': 'asha@example.com'})
-    ci = c.post('/api/checkins', json={'hours': 2, 'note': 'Trek to Bhrigu Lake', 'lat': 32.29, 'lon': 77.23}).json()
-    with session() as s:                                   # pretend the time has passed
-        s.get(CheckIn, ci['id']).due = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=1)
-    sent = asyncio.run(safety.check_overdue())
-    assert sent == 1 and mailer.OUTBOX[-1]['to'] == 'asha@example.com'
-    assert 'Bhrigu Lake' in mailer.OUTBOX[-1]['text'] and 'openstreetmap.org' in mailer.OUTBOX[-1]['text']
-    c.post(f"/api/checkins/{ci['id']}/done")
-    assert 'checked in safely' in mailer.OUTBOX[-1]['subject']
+    ci = c.post('/api/checkins', json={'hours': 2, 'grace_minutes': 30, 'note': 'Trek to Bhrigu Lake',
+                                       'lat': 32.29, 'lon': 77.23}).json()
+    _age_checkin(ci['id'], 1)
+    before = len(mailer.OUTBOX)
+    assert asyncio.run(safety.check_overdue()) == 0          # due: the traveller is reminded, contacts not yet
+    assert len(mailer.OUTBOX) == before
+    assert c.get('/api/checkins').json()['checkins'][0]['status'] == 'due'
+    _age_checkin(ci['id'], 31)                               # grace period over
+    assert asyncio.run(safety.check_overdue()) == 1
+    mail = mailer.OUTBOX[-1]
+    assert mail['to'] == 'asha@example.com' and 'Bhrigu Lake' in mail['text'] and 'openstreetmap.org' in mail['text']
+    assert 'not necessarily an emergency' in mail['text'] and 'SOS' not in mail['subject']
+    assert asyncio.run(safety.check_overdue()) == 0          # never twice
+    done = c.post(f"/api/checkins/{ci['id']}/done").json()
+    assert 'has checked in' in mailer.OUTBOX[-1]['subject'] and done['told_contacts']['logged_only'] == 1
     assert asyncio.run(safety.check_overdue()) == 0
 
 
-def test_sos_emails_contacts(signed_in):
+def test_failed_email_is_recorded_and_retried(signed_in, monkeypatch):
+    from aagah_api import notify
+    from aagah_api.db import Notification
+    c = signed_in
+    c.post('/api/contacts', json={'name': 'Asha', 'email': 'asha2@example.com'})
+    ci = c.post('/api/checkins', json={'hours': 1, 'grace_minutes': 0}).json()
+    _age_checkin(ci['id'], 5)
+
+    async def broken(to, subject, text):
+        raise OSError('SMTP down')
+    monkeypatch.setattr(mailer, 'send', broken)
+    asyncio.run(safety.check_overdue())                      # must not crash the job
+    with session() as s:
+        row = s.query(Notification).filter(Notification.purpose == 'checkin_overdue',
+                                           Notification.dedup_key.like(f"%:{ci['id']}:%")).one()
+        assert row.status == 'failed' and 'SMTP down' in row.detail and row.target.startswith('as…@')
+    monkeypatch.undo()
+    asyncio.run(safety.check_overdue())                      # retried on the next run
+    with session() as s:
+        row = s.query(Notification).filter(Notification.dedup_key.like(f"%:{ci['id']}:%")).one()
+        assert row.status == 'logged_only' and row.attempts == 2
+
+
+def test_sos_emails_contacts_and_reports_honestly(signed_in):
     c = signed_in
     assert c.post('/api/sos', json={'lat': 32.2, 'lon': 77.1}).status_code == 400
     c.post('/api/contacts', json={'name': 'Ravi', 'email': 'ravi@example.com'})
-    assert c.post('/api/sos', json={'lat': 32.2, 'lon': 77.1}).json() == {'sent': 1}
-    assert mailer.OUTBOX[-1]['subject'].startswith('SOS from')
+    r = c.post('/api/sos', json={'lat': 32.2, 'lon': 77.1, 'accuracy_m': 25}).json()
+    assert r['contacts'] == 1 and r['sent'] == 1 and r['failed'] == 0 and 'not the same as read' in r['note']
+    assert mailer.OUTBOX[-1]['subject'].startswith('SOS from') and 'about 25 m' in mailer.OUTBOX[-1]['text']
+    assert c.post('/api/sos/ok').json()['logged_only'] == 1 and 'is OK' in mailer.OUTBOX[-1]['subject']
+    for _ in range(4):
+        c.post('/api/sos', json={})
+    assert c.post('/api/sos', json={}).status_code == 429     # accidental repeated presses are limited
 
 
 def test_warning_on_trip_is_recorded_and_pushed(signed_in, monkeypatch):
@@ -103,3 +143,40 @@ def test_delete_account_removes_everything(signed_in):
     c.post('/api/trips', json={'plan': _plan(c)})
     assert c.delete('/api/me').json() == {'deleted': True}
     assert c.get('/api/me').json()['user'] is None
+
+
+def test_family_link_expires_and_can_be_revoked(signed_in):
+    from aagah_api.db import Trip
+    c = signed_in
+    trip = c.post('/api/trips', json={'plan': _plan(c)}).json()
+    r = c.post(f"/api/trips/{trip['id']}/share", json={'hours': 24}).json()
+    assert r['expires'] and c.get(f"/api/shared/{r['token']}").status_code == 200
+    with session() as s:
+        s.get(Trip, trip['id']).share_expires = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=1)
+    assert c.get(f"/api/shared/{r['token']}").status_code == 404
+    assert c.get(f"/api/trips/{trip['id']}").json()['shared'] is False
+    r2 = c.post(f"/api/trips/{trip['id']}/share").json()           # default: two days after the trip
+    assert r2['token'] != r['token'] and c.get(f"/api/shared/{r['token']}").status_code == 404
+    c.delete(f"/api/trips/{trip['id']}/share")
+    assert c.get(f"/api/shared/{r2['token']}").status_code == 404
+    assert c.post(f"/api/trips/{trip['id']}/share", json={'hours': 99999}).status_code == 400
+
+
+def test_refresh_proposes_itinerary_changes_and_keeps_versions(signed_in):
+    from aagah_api.db import Trip
+    c = signed_in
+    trip = c.post('/api/trips', json={'plan': _plan(c)}).json()
+    same = c.post(f"/api/trips/{trip['id']}/refresh").json()        # nothing material changed: applied
+    assert same['proposal'] is None and same['versions'] == 1
+    with session() as s:                                            # pretend the saved plan had other stops
+        t = s.get(Trip, trip['id'])
+        p = dict(t.plan)
+        p['days'] = [{**d, 'stops': []} for d in p['days']]
+        t.plan = p
+    r = c.post(f"/api/trips/{trip['id']}/refresh").json()
+    assert r['proposal'] and r['proposal']['changes'] and all(not d['stops'] for d in r['plan']['days'])
+    assert c.delete(f"/api/trips/{trip['id']}/proposal").json()['proposal'] is None
+    c.post(f"/api/trips/{trip['id']}/refresh")
+    done = c.post(f"/api/trips/{trip['id']}/proposal/accept").json()
+    assert done['proposal'] is None and any(d['stops'] for d in done['plan']['days']) and done['versions'] == 2
+    assert c.post(f"/api/trips/{trip['id']}/proposal/accept").status_code == 409

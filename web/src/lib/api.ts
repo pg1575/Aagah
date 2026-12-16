@@ -110,9 +110,14 @@ export interface PlanRequest {
 }
 export interface TripSummary {
   id: number; title: string; start: string; end: string; shared: boolean; share_token: string | null
-  level: string; flags: string[]; destination: Spot; updated: string | null
+  level: string; flags: string[]; destination: Spot; updated: string | null; share_expires?: string | null; versions?: number
 }
-export interface Trip extends TripSummary { plan: Plan; alerts: { id: string; headline: string; severity: string; created: string }[] }
+export interface Trip extends TripSummary {
+  proposal?: { plan: Plan; changes: string[]; made: string } | null; changes?: string[]
+  plan: Plan; alerts: { id: string; headline: string; severity: string; created: string }[] }
 export interface User { id: number; email: string | null; phone: string | null; name: string | null; language: string }
 export interface Contact { id: number; name: string; phone: string | null; email: string | null }
-export interface CheckIn { id: number; trip_id: number | null; note: string; due: string; status: string; lat: number | null; lon: number | null; closed: string | null }
+export interface CheckIn {
+  id: number; trip_id: number | null; note: string; due: string; status: 'open' | 'due' | 'alerted' | 'done' | 'cancelled'
+  lat: number | null; lon: number | null; closed: string | null; grace_minutes: number; escalate_at: string; reminded: string | null; escalated: string | null
+}

@@ -90,12 +90,21 @@ def _send(sub: PushSub, payload: dict) -> bool:
         return False
 
 
-async def notify_user(user_id: int, payload: dict) -> int:
+async def notify_user(user_id: int, payload: dict, purpose: str = 'push', key: str | None = None) -> int:
+    """Push to every device of a user; each attempt is logged. Returns how many push services accepted it."""
+    from . import notify
     with session() as s:
         subs = list(s.scalars(select(PushSub).where(PushSub.user_id == user_id)))
     sent = 0
     for sub in subs:
-        sent += await asyncio.to_thread(_send, sub, payload)
+        k = f'{key}:{sub.id}' if key else None
+        if k and notify.already_done(k):
+            continue
+        ok = await asyncio.to_thread(_send, sub, payload)
+        sent += ok
+        if k:
+            notify.record_push(user_id, purpose, sub.endpoint, k, bool(ok),
+                               'push service accepted' if ok else 'push service refused or subscription gone')
     return sent
 
 
@@ -139,9 +148,9 @@ async def match_alerts() -> int:
                         'title': f'{a.event or "Official warning"} ({a.severity}): {t.title}',
                         'body': f'An official warning now covers {where}. Review your journey before you go. '
                                 f'{a.headline or a.description[:160]}',
-                        'url': f'/trips/{t.id}'}))
-    for uid, _, payload in pending:
-        sent += await notify_user(uid, payload)
+                        'url': f'/trips/{t.id}', 'alert_id': a.id}))
+    for uid, tid, payload in pending:
+        sent += await notify_user(uid, payload, 'trip_warning', f"trip_warning:{tid}:{payload['alert_id']}")
     return len(pending)
 
 
