@@ -11,6 +11,7 @@ export function CompactScene({ cell, week, label, metric = 'rainy' }: { cell: nu
   const ref = useRef<HTMLCanvasElement>(null)
   const [value, setValue] = useState<number | null>(null)
   const [failed, setFailed] = useState(false)
+  const [rebuild, setRebuild] = useState(0)
 
   useEffect(() => {
     if (lite || !ref.current) return
@@ -20,7 +21,8 @@ export function CompactScene({ cell, week, label, metric = 'rainy' }: { cell: nu
     Promise.all([loadSceneData(), import('../three/MonsoonScene')]).then(([d, { MonsoonScene }]) => {
       if (gone || !ref.current) return
       try {
-        scene = new MonsoonScene(ref.current, d, { reducedMotion: reduced, compact: true, theme })
+        scene = new MonsoonScene(ref.current, d, { reducedMotion: reduced, compact: true, theme,
+          onLost: () => setRebuild((n) => n + 1) })
       } catch { setFailed(true); return }
       sceneRef.current = scene
       scene.setMetric(metric)
@@ -32,13 +34,14 @@ export function CompactScene({ cell, week, label, metric = 'rainy' }: { cell: nu
     window.addEventListener('resize', onResize)
     return () => { gone = true; window.removeEventListener('resize', onResize); scene?.dispose(); sceneRef.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cell, week, metric, lite])
+  }, [cell, week, metric, lite, rebuild])
+  useEffect(() => { if (rebuild > 3) setFailed(true) }, [rebuild])
   useEffect(() => { sceneRef.current?.setTheme(theme) }, [theme])
 
   if (lite || failed) return null
   return (
     <div className="compact-scene">
-      <canvas ref={ref} aria-label={`3D view of rain around ${label ?? 'this place'} in the week of ${weekLabel(week)}`} />
+      <canvas key={rebuild} ref={ref} aria-label={`3D view of rain around ${label ?? 'this place'} in the week of ${weekLabel(week)}`} />
       <p className="scene-label">{label ? `${label}: ` : ''}rain on {value ?? '…'}% of days in the week of {weekLabel(week)}</p>
     </div>
   )

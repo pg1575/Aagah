@@ -10,26 +10,47 @@ import { AiNote, AiPlanBox, AskTrip, type AiNoteT } from '../components/AiBits'
 
 const INTERESTS = ['nature', 'heritage', 'spiritual', 'museum', 'garden']
 const DRAFT = 'aagah.plan.draft'
+// the form and the last plan, so going to a place page and back brings them back (this tab only)
+const LAST = 'aagah.plan.last'
+type Place = { ref: string; label: string } | null
+interface Last { to: Place; from: Place; form: typeof DEFAULT_FORM; plan: PlanT | null; note: AiNoteT | null; tab: Tab }
+const DEFAULT_FORM = { start: todayISO(14), days: 4, adults: 2, children: 0, seniors: 0, mode: 'road' as PlanRequest['mode'],
+  interests: ['nature', 'heritage', 'spiritual'], pace: 'balanced' as PlanRequest['pace'], max_altitude_m: '' }
+
+function readLast(toParam: string | null): Last | null {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(LAST) || 'null') as Last | null
+    if (!d) return null
+    if (d.form.start < todayISO(0)) d.form.start = todayISO(14)         // a stale date from an old visit
+    // arriving with a different destination keeps the rest of the form but not the old plan
+    if (toParam && d.to?.ref !== toParam) return { ...d, to: null, plan: null, note: null, tab: 'overview' }
+    return d
+  } catch { return null }
+}
 
 export default function Plan() {
   const { t, user } = useApp()
   const nav = useNavigate()
   const [params] = useSearchParams()
-  const [to, setTo] = useState<{ ref: string; label: string } | null>(null)
-  const [from, setFrom] = useState<{ ref: string; label: string } | null>(null)
-  const [form, setForm] = useState({ start: todayISO(14), days: 4, adults: 2, children: 0, seniors: 0, mode: 'road' as PlanRequest['mode'],
-    interests: ['nature', 'heritage', 'spiritual'], pace: 'balanced' as PlanRequest['pace'], max_altitude_m: '' })
-  const [plan, setPlan] = useState<PlanT | null>(null)
+  const [last] = useState(() => readLast(params.get('to')))
+  const [to, setTo] = useState<Place>(last?.to ?? null)
+  const [from, setFrom] = useState<Place>(last?.from ?? null)
+  const [form, setForm] = useState(last?.form ?? DEFAULT_FORM)
+  const [plan, setPlan] = useState<PlanT | null>(last?.plan ?? null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const [tab, setTab] = useState<Tab>('overview')
+  const [tab, setTab] = useState<Tab>(last?.tab ?? 'overview')
   const [saving, setSaving] = useState(false)
-  const [note, setNote] = useState<AiNoteT | null>(null)
+  const [note, setNote] = useState<AiNoteT | null>(last?.note ?? null)
+
+  useEffect(() => {
+    try { sessionStorage.setItem(LAST, JSON.stringify({ to, from, form, plan, note, tab })) } catch { /* full or blocked */ }
+  }, [to, from, form, plan, note, tab])
 
   // prefill destination from ?to=, or bring back a plan made before signing in
   useEffect(() => {
     const ref = params.get('to')
-    if (ref) api<{ spot: { name: string; district: string } }>(`/api/resolve?ref=${encodeURIComponent(ref)}`)
+    if (ref && ref !== to?.ref) api<{ spot: { name: string; district: string } }>(`/api/resolve?ref=${encodeURIComponent(ref)}`)
       .then((r) => setTo({ ref, label: `${r.spot.name}, ${r.spot.district}` })).catch(() => undefined)
     if (params.get('resume')) {
       try {
@@ -69,7 +90,7 @@ export default function Plan() {
     setSaving(true)
     try {
       const trip = await api<Trip>('/api/trips', { method: 'POST', json: { plan: p } })
-      try { sessionStorage.removeItem(DRAFT) } catch { /* ignore */ }
+      try { sessionStorage.removeItem(DRAFT); sessionStorage.removeItem(LAST) } catch { /* ignore */ }
       nav(`/trips/${trip.id}`)
     } catch (err) {
       setError(err instanceof ApiError ? err : new Error('Could not save the trip.'))

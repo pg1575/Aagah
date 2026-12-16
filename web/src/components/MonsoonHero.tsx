@@ -81,6 +81,8 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
 
   // create the 3D scene (three.js loads in its own chunk, after the page has painted)
   const [sceneReady, setSceneReady] = useState(0)
+  // bumped when the browser drops the 3D context: a new canvas element and a new scene, up to a few times
+  const [rebuild, setRebuild] = useState(0)
   useEffect(() => {
     if (!data || !use3d || !canvasRef.current) return
     let scene: MonsoonScene | null = null
@@ -96,6 +98,7 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
           onHover: (cell, x, y) => setTip(cell == null ? null : { cell, x, y }),
           onWeek: (w) => setWeek(Math.floor(w)),
           onPick: (cell) => pickCell(cell),
+          onLost: () => setRebuild((n) => n + 1),
         })
       } catch {
         setFailed(true)
@@ -110,7 +113,8 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
     }).catch(() => setFailed(true))
     return () => { gone = true; window.clearTimeout(auto); window.removeEventListener('resize', onResize); scene?.dispose(); sceneRef.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, use3d])
+  }, [data, use3d, rebuild])
+  useEffect(() => { if (rebuild > 3) setFailed(true) }, [rebuild])   // keeps failing: show the flat map
 
   useEffect(() => { sceneRef.current?.setMetric(metric) }, [metric])
   useEffect(() => { sceneRef.current?.setTheme(theme) }, [theme])
@@ -178,7 +182,7 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
     <section className="hero" aria-label="India's weather through the year">
       {children && <div className="hero-copy">{children}</div>}
       <div className="hero-stage">
-      {use3d ? <canvas ref={canvasRef} className="scene" aria-label="3D map of India: one column per 25 km square, height shows the chosen weather measure for the selected week" />
+      {use3d ? <canvas key={rebuild} ref={canvasRef} className="scene" aria-label="3D map of India: one column per 25 km square, height shows the chosen weather measure for the selected week" />
         : <canvas ref={flatRef} className="flat" aria-label="Map of India coloured by the chosen weather measure" />}
       {use3d && <p className="scene-note">{t('scene_hint')}</p>}
 

@@ -63,6 +63,8 @@ export interface SceneOptions {
   onPick?: (cell: number) => void
   compact?: boolean
   theme?: Theme
+  /** the browser dropped the WebGL context (GPU reset, sleep, too many contexts); the owner makes a new scene */
+  onLost?: () => void
 }
 
 export class MonsoonScene {
@@ -117,6 +119,14 @@ export class MonsoonScene {
   private tmpS = new THREE.Vector3()
   private tmpC = new THREE.Color()
   private tmpC2 = new THREE.Color()
+  private lost = false
+  private onLost = (e: Event) => {
+    e.preventDefault()
+    this.lost = true
+    cancelAnimationFrame(this.raf)
+    this.raf = 0
+    this.opts.onLost?.()
+  }
   private onVis = () => { this.visibleDoc = document.visibilityState === 'visible'; this.loop() }
   private visibleDoc = true
   private started = false
@@ -188,6 +198,7 @@ export class MonsoonScene {
     canvas.addEventListener('pointerleave', this.onLeave)
     canvas.addEventListener('dblclick', this.onDouble)
     document.addEventListener('visibilitychange', this.onVis)
+    canvas.addEventListener('webglcontextlost', this.onLost)
     this.observer = new IntersectionObserver((e) => { this.visible = e[0]?.isIntersecting ?? true; this.loop() })
     this.observer.observe(canvas)
     this.resize()
@@ -253,6 +264,7 @@ export class MonsoonScene {
     this.canvas.removeEventListener('pointerleave', this.onLeave)
     this.canvas.removeEventListener('dblclick', this.onDouble)
     document.removeEventListener('visibilitychange', this.onVis)
+    this.canvas.removeEventListener('webglcontextlost', this.onLost)
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh
       if (m.geometry) m.geometry.dispose()
@@ -260,6 +272,8 @@ export class MonsoonScene {
       if (Array.isArray(mat)) mat.forEach((x) => x.dispose()); else mat?.dispose()
     })
     this.renderer.dispose()
+    // free the GPU context now rather than at garbage collection: browsers keep only about 16, then drop the oldest
+    if (!this.lost) this.renderer.forceContextLoss()
   }
 
   private onMove = (e: PointerEvent) => {
@@ -307,8 +321,9 @@ export class MonsoonScene {
 
   private frame = () => {
     this.raf = 0
-    const dt = Math.min(0.05, this.clock.getDelta())
-    if (!this.visible || !this.visibleDoc) return
+    const raw = this.clock.getDelta()
+    const dt = Number.isFinite(raw) ? Math.min(0.05, raw) : 0.016
+    if (this.lost || !this.visible || !this.visibleDoc) return
     let animating = false
     if (this.playing) {
       this.week = (this.week + dt * this.speed) % 52
