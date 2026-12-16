@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import admin, auth, live, public, push, reports, safety, shop, trips, ai, journey
+from . import admin, auth, images, live, public, push, reports, safety, shop, trips, ai, journey
 from .config import settings
 from .db import init_db
 
@@ -48,7 +48,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title='Aagah', version='0.1.0', lifespan=lifespan, docs_url='/api/docs', openapi_url='/api/openapi.json')
 app.add_middleware(GZipMiddleware, minimum_size=800)
 for r in (public.router, auth.router, trips.router, safety.router, push.router, shop.router, ai.router, journey.router,
-          admin.router, reports.router):
+          admin.router, reports.router, images.router):
     app.include_router(r)
 
 

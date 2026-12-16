@@ -2,6 +2,7 @@
 import { Link } from 'react-router-dom'
 import type { Alert, AlertStatus, ForecastDay, MonthRow, Place, Weeks, HelpPoint } from '../lib/api'
 import { useApp } from '../lib/app'
+import { usePhotos } from './Photos'
 import { MONTHS, fmtDate, fmtDateTime, KIND_LABEL, HELP_LABEL, weekIndex, weekLabel } from '../lib/format'
 
 const EDGES: Record<string, number[]> = { rainy: [5, 20, 35, 50, 70], heavy: [3, 10, 20, 35, 50], hot: [5, 25, 50, 75, 90], cold: [5, 25, 50, 75, 90] }
@@ -108,10 +109,13 @@ export function WarningsList({ alerts, empty }: { alerts: Alert[]; empty: string
 }
 
 export function PlaceGrid({ places, showDistance = true }: { places: Place[]; showDistance?: boolean }) {
+  const photos = usePhotos(places.filter((p) => p.image).map((p) => p.id))
   return (
     <div className="places">
       {places.map((p) => (
-        <Link key={p.id} to={`/p/${p.id}`} className="place">
+        <Link key={p.id} to={`/p/${p.id}`} className={`place${photos[p.id] ? ' has-photo' : ''}`}>
+          {photos[p.id] && <img className="place-thumb" src={photos[p.id]!.thumb_url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+            onError={(e) => { e.currentTarget.style.display = 'none' }} />}
           <span className="kind">{KIND_LABEL[p.kind] ?? p.kind}</span>
           <span className="name">{p.name}</span>
           {p.heritage?.includes('World Heritage') && <span className="unesco">UNESCO World Heritage</span>}
@@ -120,6 +124,7 @@ export function PlaceGrid({ places, showDistance = true }: { places: Place[]; sh
             {showDistance && p.distance_km != null ? `${p.distance_km} km away · ` : `${p.district}, ${p.state} · `}
             {p.best_months?.length ? `Best: ${p.best_months.slice(0, 4).join(', ')}` : p.elevation ? `${Math.round(p.elevation)} m` : ''}
           </span>
+          {photos[p.id] && <span className="photo-credit">Photo: {photos[p.id]!.artist}, {photos[p.id]!.licence}, Wikimedia Commons</span>}
         </Link>
       ))}
     </div>

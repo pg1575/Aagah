@@ -68,6 +68,9 @@ REGISTRY: dict[str, Source] = {s.key: s for s in [
     Source('osrm', 'OSRM routing (OpenStreetMap)', ('router.project-osrm.org',),
            'Road routes and travel times', 'ODbL (OpenStreetMap data); public demo server, fair use',
            'https://project-osrm.org'),
+    Source('commons', 'Wikimedia Commons', ('commons.wikimedia.org',),
+           'Place photos and their licences (only free licences are shown)', 'Per photo: public domain, CC0, CC BY or CC BY-SA',
+           'https://commons.wikimedia.org'),
     Source('openfreemap', 'OpenFreeMap tiles', ('tiles.openfreemap.org',),
            'Background map (loaded by your browser, not checked here)', 'ODbL / OpenMapTiles', 'https://openfreemap.org'),
 ]}

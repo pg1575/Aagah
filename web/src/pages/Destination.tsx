@@ -6,6 +6,7 @@ import { KIND_LABEL, metres, weekIndex, weekLabel } from '../lib/format'
 import { ErrorBox, Loading, Page } from '../components/Layout'
 import { CompactScene } from '../components/CompactScene'
 import { NearbyReports, ReportForm } from '../components/Reports'
+import { PlacePhoto } from '../components/Photos'
 import { ForecastRow, HelpList, MonthGrid, PlaceGrid, WarningsList, YearStrips } from '../components/blocks'
 import { MapView } from '../components/MapView'
 
@@ -54,6 +55,7 @@ export default function Destination() {
           <p className="where">{data.place ? `${KIND_LABEL[data.place.kind] ?? 'Place'} · ` : ''}PIN {s.pin}{data.offices.length ? `, ${data.offices.slice(0, 3).join(', ')}` : ''}</p>
           <h1>{s.name}</h1>
           <p className="muted" style={{ fontSize: '1.1rem' }}>{s.district}, {s.state}</p>
+          {data.place?.image && <PlacePhoto id={data.place.id} alt={s.name} />}
           {data.place?.description && <p style={{ marginTop: '.4rem' }}>{data.place.description.charAt(0).toUpperCase() + data.place.description.slice(1)}</p>}
           <dl className="facts">
             {s.elevation != null && <div><dt>Height above sea level</dt><dd>{metres(s.elevation)}</dd></div>}

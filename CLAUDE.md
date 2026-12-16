@@ -22,6 +22,8 @@ Owner: pg1575. Users are Indian travellers; the UI is English and Hindi.
     `safety.py` (check-in: remind traveller, then email contacts after the grace period; SOS), `push.py`
   - `admin.py` /api/admin/* (roles admin/moderator via `require_role`, AAGAH_ADMIN_EMAILS; audit log);
     `reports.py` traveller reports: moderated, expiring, scrubbed, never official, not counted in risk
+  - `images.py` Commons photos: licence read per file, only PD/CC0/CC BY/CC BY-SA without restrictions, credited
+    (`/api/images`, `/api/images/manifest`; docs/IMAGE_LICENSING.md)
   - `notify.py` notification log: every email/push attempt with an honest status, masked recipient (`/api/notifications`)
   - `db.py` timestamps use `UTCDateTime` (SQLite drops offsets); `_add_missing_columns` adds new nullable columns to old DBs
   - `shop.py` + `kit/` Instamart MCP client: matching, cart, checkout (Cash or UPI), new addresses
@@ -44,7 +46,7 @@ Owner: pg1575. Users are Indian travellers; the UI is English and Hindi.
 cd web && npm ci && npm run build          # the API serves web/dist
 cd api && python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 cd api && uvicorn aagah_api.main:app --port 8000      # http://localhost:8000
-cd api && pytest -q                         # 55 tests; live services replaced by fixtures in api/tests/fixtures
+cd api && pytest -q                         # 59 tests; live services replaced by fixtures in api/tests/fixtures
 python -m stub_server.instamart_stub        # from repo root, for the trip kit (http://127.0.0.1:8765)
 cd web && npm run dev                       # http://localhost:5173, proxies /api to :8000
 ```
@@ -61,6 +63,7 @@ on screen in development. Without `ANTHROPIC_API_KEY` the AI planner is hidden.
   invent weather, warnings, places, prices or phone numbers.
 - Never commit secrets: `.env`, keystores (`*.jks`), `api/vapid_private.pem`, `api/aagah_user.sqlite*`.
 - Map rules: OpenStreetMap national boundary layers are hidden; India's outline comes from Census boundaries.
+- Photos only through `images.py` (never scraped); show the credit line with every photo.
 - Credit data sources where they are shown (OpenStreetMap ODbL, GeoNames CC BY, IMD, NDMA, Open-Meteo).
 - UI copy: plain, sentence case, no jargon; every new string goes in both English and Hindi in `strings.ts`.
 - Colours only through the CSS tokens so both themes keep working; check both themes after UI changes.

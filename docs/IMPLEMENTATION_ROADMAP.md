@@ -12,7 +12,7 @@ Order chosen for safety value per unit of work. Each step ends with tests, build
 | 6 | Safety: expiring/revocable family links; check-in reminder before escalation; SOS copy message and last-known location; offline-pack sync labels (done) | 11–13 | — |
 | 7 | Admin: source health, warnings, usage, audit log, roles (done) | 16 | step 5 |
 | 8 | Notifications log with attempted vs delivered (done; per-user view; admin view comes with step 7) | 17 | — |
-| 9 | Images from Wikimedia Commons with licence manifest | 19 | Commons API |
+| 9 | Images from Wikimedia Commons with licence manifest (done) | 19 | Commons API |
 | 10 | Community reports with moderation (done) | 7 | step 7 |
 | 11 | QA documents, CI workflow, deployment and incident guides | 22, 24 | — |
 | 12 | Launch: accounts, hosting, licences, store listing, device tests | 25 phase 5 | owner |
