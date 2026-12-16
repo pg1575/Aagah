@@ -28,7 +28,8 @@ async def lifespan(app: FastAPI):
     init_db()
     auth.prune_sessions()
     stop = asyncio.Event()
-    tasks = []
+    from . import fuzzy
+    tasks = [asyncio.create_task(asyncio.to_thread(fuzzy._index))]      # warm the forgiving-search index
     if settings.background_jobs:
         if settings.live_enabled:
             tasks.append(asyncio.create_task(live.alerts_loop(stop)))

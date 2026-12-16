@@ -137,10 +137,10 @@ export default function Plan() {
       }} />
       <form className="planform panel" onSubmit={submit}>
         <div className="wide">
-          <SearchBox label={t('to')} placeholder={t('search_placeholder')} initial={to?.label ?? ''} onSelect={pick(setTo)} className="light" />
+          <SearchBox label={t('to')} placeholder={t('search_placeholder')} initial={to?.label ?? ''} onSelect={pick(setTo)} className="light" places />
         </div>
         <div className="wide">
-          <SearchBox label={t('from')} placeholder="Where you start, for the road route" initial={from?.label ?? ''} onSelect={pick(setFrom)} />
+          <SearchBox label={t('from')} placeholder="Where you start, for the road route" initial={from?.label ?? ''} onSelect={pick(setFrom)} places />
         </div>
         <label className="field"><span>{t('start')}</span>
           <input type="date" required min={todayISO()} value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} /></label>

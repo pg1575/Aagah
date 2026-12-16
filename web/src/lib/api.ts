@@ -90,7 +90,7 @@ export interface Journey {
   origin: Spot; destination: Spot; depart: string; vehicle: string; routes: JourneyRoute[]; recommended: number; generated: string
   road_status: { checked: boolean; note: string }; warnings_freshness: { stale: boolean; updated: number }; sources: string[]
 }
-export interface SearchHit { kind: 'pin' | 'district' | 'town' | 'place'; label: string; sub: string; ref: string }
+export interface SearchHit { kind: 'pin' | 'district' | 'town' | 'place' | 'state'; label: string; sub: string; ref: string; fuzzy?: boolean }
 export interface Signals {
   weeks: number[]; values: Record<string, number>; week_labels: Record<string, string>; flags: string[]
   notes: { kind: string; text: string }[]; level: 'low' | 'medium' | 'high'; elevation: number | null
