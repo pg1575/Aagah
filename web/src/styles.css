@@ -27,7 +27,7 @@
   --shadow: 0 1px 2px rgba(10,40,30,.06), 0 6px 20px rgba(10,40,30,.06);
 
   --hero-bg: #dde8ea; --hero-fade: 221,232,234; --hero-ink: #33433f; --hero-strong: #10201b; --hero-muted: #4a5a55;
-  --hero-line: rgba(16,32,27,.38); --hero-bar: rgba(221,232,234,.8); --hero-seg: rgba(16,32,27,.07);
+  --hero-line: rgba(16,32,27,.38); --hero-bar: rgba(221,232,234,.94); --hero-seg: rgba(16,32,27,.07);
   --hero-seg-on: #10201b; --hero-seg-on-ink: #ffffff; --hero-field: #ffffff; --hero-panel: rgba(255,255,255,.84);
 
   /* data ramps: pale = rarely, deep = often */
@@ -52,7 +52,7 @@
   --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.3);
 
   --hero-bg: #06131a; --hero-fade: 6,19,26; --hero-ink: #e8f1ee; --hero-strong: #ffffff; --hero-muted: #a3b8b2;
-  --hero-line: rgba(255,255,255,.55); --hero-bar: rgba(6,19,26,.72); --hero-seg: rgba(255,255,255,.08);
+  --hero-line: rgba(255,255,255,.55); --hero-bar: rgba(6,19,26,.92); --hero-seg: rgba(255,255,255,.08);
   --hero-seg-on: #ffffff; --hero-seg-on-ink: #06131a; --hero-field: rgba(10,26,33,.9); --hero-panel: rgba(13,31,39,.84);
 
   /* at night the ramps flip: dim = rarely, bright = often, so the busiest weeks glow */
@@ -205,8 +205,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
 .rail { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; padding: 1rem 16px calc(1.1rem + env(safe-area-inset-bottom)); isolation: isolate; }
 /* the fade behind the rail is a masked solid colour, so it can ease between day and night with the 3D scene */
-.rail::before { content: ''; position: absolute; inset: 0; z-index: -1; background-color: var(--hero-bg); opacity: .95;
-  -webkit-mask-image: linear-gradient(to top, #000 30%, transparent); mask-image: linear-gradient(to top, #000 30%, transparent); }
+.rail::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: .95;
+  background: linear-gradient(to top, rgba(var(--hero-fade), 1) 30%, rgba(var(--hero-fade), 0)); }
 /* when the theme switches, the hero's colours ease over the same 0.6 s as the 3D scene */
 .hero, .hero .rail, .rail::before, .topbar.over-hero, .over-hero .wordmark, .over-hero .theme-switch, .hero-copy h1, .hero-copy .lede,
 .hero .hero-search label, .hero .hero-search input, .hero .btn.on-hero, .readout, .readout small, .caption, .metric-seg,
@@ -218,7 +218,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .readout { font-weight: 800; font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1; color: var(--hero-strong); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .readout small { display: block; font-size: .85rem; font-weight: 600; color: var(--hero-muted); letter-spacing: 0; margin-bottom: .2rem; }
 .caption { color: var(--hero-ink); max-width: 34rem; margin: .4rem 0 .7rem; min-height: 2.9em; }
-.metric-seg { display: inline-flex; gap: 2px; background: var(--hero-panel); backdrop-filter: blur(8px); border: 1px solid var(--hero-seg); border-radius: 999px; padding: 3px; flex-wrap: wrap; }
+.metric-seg { display: inline-flex; gap: 2px; background: var(--hero-panel); border: 1px solid var(--hero-seg); border-radius: 999px; padding: 3px; flex-wrap: wrap; }
 .metric-seg button { border: 0; background: transparent; color: var(--hero-muted); padding: .35rem .8rem; border-radius: 999px; font-weight: 600; cursor: pointer; }
 .metric-seg button[aria-pressed=true] { background: var(--hero-seg-on); color: var(--hero-seg-on-ink); }
 .rail-row { display: flex; gap: .8rem; align-items: center; }
@@ -420,3 +420,8 @@ html[data-lite='1'] *, html[data-lite='1'] *::before, html[data-lite='1'] *::aft
 .sos-page .topnav a.active { background: rgba(255,255,255,.12); color: #fff; }
 .sos-page .theme-switch { border-color: rgba(255,255,255,.4); background: rgba(255,255,255,.08); color: #e7bdb8; }
 .sos-page .chip { background: transparent; color: #fff; border-color: rgba(255,255,255,.5); }
+
+/* Nothing drawn over the 3D canvas may use backdrop-filter or masks: on Macs, Chrome composites those
+   against a WebGL canvas that redraws every frame and can show the canvas white for a moment. */
+.topbar.over-hero { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.hero canvas.scene { isolation: isolate; }
