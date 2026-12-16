@@ -10,9 +10,9 @@ Order chosen for safety value per unit of work. Each step ends with tests, build
 | 4 | Trust labels: forecast source/time/lead-time groups; climate-not-forecast notes | 4B | — |
 | 5 | Warnings store: persistent alerts, status, revisions, alert centre filters, source registry + health (done) | 5, 16 | — |
 | 6 | Safety: expiring/revocable family links; check-in reminder before escalation; SOS copy message and last-known location; offline-pack sync labels (done) | 11–13 | — |
-| 7 | Admin: source health, warnings, usage, audit log, roles | 16 | step 5 |
+| 7 | Admin: source health, warnings, usage, audit log, roles (done) | 16 | step 5 |
 | 8 | Notifications log with attempted vs delivered (done; per-user view; admin view comes with step 7) | 17 | — |
 | 9 | Images from Wikimedia Commons with licence manifest | 19 | Commons API |
-| 10 | Community reports with moderation | 7 | step 7 |
+| 10 | Community reports with moderation (done) | 7 | step 7 |
 | 11 | QA documents, CI workflow, deployment and incident guides | 22, 24 | — |
 | 12 | Launch: accounts, hosting, licences, store listing, device tests | 25 phase 5 | owner |

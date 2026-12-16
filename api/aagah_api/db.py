@@ -54,6 +54,7 @@ class User(Base):
     name: Mapped[str | None] = mapped_column(String(200))
     google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)
     language: Mapped[str] = mapped_column(String(8), default='en')
+    role: Mapped[str | None] = mapped_column(String(16))     # None, 'moderator' or 'admin'
     created: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now)
     trips: Mapped[list['Trip']] = relationship(back_populates='user', cascade='all, delete-orphan')
     contacts: Mapped[list['Contact']] = relationship(back_populates='user', cascade='all, delete-orphan')
@@ -225,6 +226,39 @@ class AlertRecord(Base):
     last_seen: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now)
     replaced_by: Mapped[str | None] = mapped_column(String(40))
     replaced_how: Mapped[str | None] = mapped_column(String(12))             # 'updated' or 'cancelled'
+
+
+class Report(Base):
+    """A traveller's report of conditions (road blocked, landslide, flooding...). Never official.
+
+    Shown to others only after a moderator approves it, and only until it expires (conditions change fast).
+    """
+    __tablename__ = 'reports'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now, index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey('users.id', ondelete='SET NULL'), index=True)
+    kind: Mapped[str] = mapped_column(String(24))
+    text: Mapped[str] = mapped_column(Text, default='')
+    lat: Mapped[float] = mapped_column()
+    lon: Mapped[float] = mapped_column()
+    place: Mapped[str] = mapped_column(String(200), default='')
+    status: Mapped[str] = mapped_column(String(12), default='pending', index=True)   # pending, approved, rejected, resolved
+    expires: Mapped[dt.datetime] = mapped_column(UTCDateTime(), index=True)
+    moderated_by: Mapped[int | None] = mapped_column(Integer)
+    moderated_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime())
+    reason: Mapped[str] = mapped_column(String(300), default='')
+
+
+class AuditLog(Base):
+    """Who did what in admin and moderation. Rows are only ever added, never edited or deleted by the app."""
+    __tablename__ = 'audit_log'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now, index=True)
+    actor_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    actor: Mapped[str] = mapped_column(String(80), default='')       # masked, so the log can be shown safely
+    action: Mapped[str] = mapped_column(String(40), index=True)
+    target: Mapped[str] = mapped_column(String(80), default='')
+    detail: Mapped[dict] = mapped_column(default=dict)
 
 
 class NotificationLog(Base):

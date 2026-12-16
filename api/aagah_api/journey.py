@@ -313,10 +313,17 @@ async def journey(body: JourneyIn):
                        f"for about {o['drive_h'] - f['drive_h']:.1f} h more driving")
         o['label'] = ' · '.join(tags) or 'Alternative'
         o['why'] = '; '.join(why) or 'another way the router offers'
+        # Traveller reports: shown beside the route, never counted in its level (they are not official).
+        pts = [(pt[1], pt[0]) for st in o.get('stretches', []) for pt in st.get('line', [])]   # line is [lon, lat]
+        try:
+            from . import reports
+            o['traveller_reports'] = reports.along(pts, 10) if pts else []
+        except Exception:  # noqa: BLE001 - the check must work even if the reports table is unavailable
+            o['traveller_reports'] = []
     return {'origin': a.as_dict(), 'destination': b.as_dict(), 'depart': depart.isoformat(timespec='minutes'),
             'options': options,
             'not_checked': ['Road closures, landslides on the road and traffic: no official live feed is connected, '
-                            'so road conditions are not verified.',
+                            'so road conditions are not verified. Traveller reports, where shown, are not official.',
                             'Warnings are the ones in force now; new ones can be issued before you travel.'],
             'sources': ['OSRM (OpenStreetMap) routes', 'Open-Meteo hourly forecast (CC BY 4.0)',
                         'NDMA SACHET official warnings', 'IMD gridded data 2000–2025', 'GeoNames elevations',

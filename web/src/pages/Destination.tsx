@@ -5,6 +5,7 @@ import { useApp } from '../lib/app'
 import { KIND_LABEL, metres, weekIndex, weekLabel } from '../lib/format'
 import { ErrorBox, Loading, Page } from '../components/Layout'
 import { CompactScene } from '../components/CompactScene'
+import { NearbyReports, ReportForm } from '../components/Reports'
 import { ForecastRow, HelpList, MonthGrid, PlaceGrid, WarningsList, YearStrips } from '../components/blocks'
 import { MapView } from '../components/MapView'
 
@@ -90,6 +91,12 @@ export default function Destination() {
       <section className="section">
         <h2>{t('warnings_now')}</h2>
         {alerts === null ? <div className="skeleton" style={{ height: 60, marginTop: 8 }} /> : <WarningsList alerts={alerts} empty={t('no_warnings')} />}
+      </section>
+
+      <section className="section">
+        <h2>{t('rp_title')}</h2>
+        <NearbyReports lat={data.spot.lat} lon={data.spot.lon} />
+        <div style={{ marginTop: '.6rem' }}><ReportForm place={{ lat: data.spot.lat, lon: data.spot.lon, name: data.spot.name }} /></div>
       </section>
 
       <section className="section">

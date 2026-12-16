@@ -34,3 +34,5 @@ Status key: **Verified** (fully working and tested), **Partial**, **UI only**, *
 | 25 | iOS | Installable PWA via Safari "Add to Home Screen" | Partial | I | Not tested on a device; push needs iOS 16.4+ home-screen install |
 | 26 | Admin | Operations dashboard, roles, audit log | Not implemented | I | |
 | 27 | Ops | Health endpoint, Dockerfile, security headers | Partial | T | No CI, monitoring, backups, staging |
+| 30 | Admin | /admin: overview (accounts, trips, check-ins, warnings, messages, AI use, sources), all messages, users and roles (admin, moderator), audit log; personal data masked | Verified | T (unit + browser) | Roles start from AAGAH_ADMIN_EMAILS |
+| 31 | Community | Traveller reports (road blocked, landslide, flooding, snow, fog, accident): moderated before showing, expire in 6–24 h, phone numbers and emails removed, rate-limited, shown on place and journey pages, never change risk levels | Verified | T (unit + browser) | Needs moderators to be useful |

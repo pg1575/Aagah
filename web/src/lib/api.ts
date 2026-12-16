@@ -107,7 +107,11 @@ export interface TripSummary {
   level: string; flags: string[]; destination: Spot; updated: string | null
 }
 export interface Trip extends TripSummary { plan: Plan; alerts: { id: string; headline: string; severity: string; created: string }[] }
-export interface User { id: number; email: string | null; phone: string | null; name: string | null; language: string }
+export interface User { id: number; email: string | null; phone: string | null; name: string | null; language: string; role?: 'admin' | 'moderator' | null }
+export interface TravellerReport {
+  id: number; kind: string; kind_label: string; text: string; lat: number; lon: number; place: string; created: string; expires: string
+  status: 'pending' | 'approved' | 'rejected' | 'resolved'; official: false; label: string; distance_km?: number; reason?: string; expired?: boolean
+}
 export interface Contact { id: number; name: string; phone: string | null; email: string | null }
 export interface CheckIn {
   id: number; trip_id: number | null; note: string; due: string; status: 'open' | 'reminded' | 'done' | 'alerted' | 'cancelled'

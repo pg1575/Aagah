@@ -64,7 +64,26 @@ def _start_session(resp, user_id: int):
 def user_json(u: User | None) -> dict | None:
     if u is None:
         return None
-    return {'id': u.id, 'email': u.email, 'phone': u.phone, 'name': u.name, 'language': u.language}
+    return {'id': u.id, 'email': u.email, 'phone': u.phone, 'name': u.name, 'language': u.language,
+            'role': role_of(u)}
+
+
+def role_of(u: User | None) -> str | None:
+    if u is None:
+        return None
+    if u.email and u.email.lower() in settings.admin_emails:
+        return 'admin'
+    return u.role if u.role in ('admin', 'moderator') else None
+
+
+def require_role(*roles: str):
+    """Dependency: the signed-in person must hold one of these roles."""
+    def check(request: Request) -> User:
+        u = require_user(request)
+        if role_of(u) not in roles:
+            raise HTTPException(403, 'You do not have access to this page.')
+        return u
+    return check
 
 
 @router.get('/me')

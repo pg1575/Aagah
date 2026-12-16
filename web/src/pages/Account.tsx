@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, type Contact, type SentMessage } from '../lib/api'
+import { api, type Contact, type SentMessage, type TravellerReport } from '../lib/api'
 import { fmtDateTime } from '../lib/format'
 import { useApp } from '../lib/app'
 import { ErrorBox, Loading, Page } from '../components/Layout'
@@ -145,6 +145,7 @@ export default function Account() {
   return (
     <Page title={t('nav_account')} narrow>
       <h1>{t('nav_account')}</h1>
+      {user?.role && <p style={{ marginTop: '.4rem' }}><Link className="btn small" to="/admin">{t('ad_title')}</Link></p>}
       <p className="muted">{[user.phone, user.email].filter(Boolean).join(" · ")}</p>
       {error ? <ErrorBox error={error} /> : null}
 
@@ -176,6 +177,7 @@ export default function Account() {
       </section>
 
       <SentMessages />
+      <MyReports />
 
       <Prefs lang={lang} setLang={setLang} lite={lite} setLite={setLite} />
 
@@ -233,6 +235,23 @@ function SentMessages() {
           </div></li>
         ))}</ul>
       )}
+    </section>
+  )
+}
+
+const REPORT_STATUS = { pending: 'rp_st_pending', approved: 'rp_st_approved', rejected: 'rp_st_rejected', resolved: 'rp_st_resolved' } as const
+
+function MyReports() {
+  const { t } = useApp()
+  const [items, setItems] = useState<TravellerReport[] | null>(null)
+  useEffect(() => { api<{ reports: TravellerReport[] }>('/api/reports/mine').then((r) => setItems(r.reports)).catch(() => setItems([])) }, [])
+  if (!items || !items.length) return null
+  return (
+    <section className="section">
+      <h2>{t('rp_mine')}</h2>
+      <ul className="list" style={{ marginTop: '.6rem' }}>{items.map((r) => (
+        <li key={r.id}><div className="grow"><span className="k">{r.kind_label}</span> <span className="small muted">· {fmtDateTime(r.created)}</span><br />
+          <span className="small">{t(REPORT_STATUS[r.status])}{r.reason ? `: ${r.reason}` : ''}</span></div></li>))}</ul>
     </section>
   )
 }

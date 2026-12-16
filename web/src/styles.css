@@ -471,3 +471,14 @@ html[data-lite='1'] *, html[data-lite='1'] *::before, html[data-lite='1'] *::aft
 @media (max-width: 560px) { .kv { grid-template-columns: 1fr; gap: 0; } .kv dd { margin-bottom: .45rem; } }
 .nl-failed { color: var(--red-ink); }
 .sos-page textarea { background: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.4); }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .7rem; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem .9rem; display: grid; gap: .2rem; }
+.stat b { font-size: 1.6rem; line-height: 1.1; }
+.stat span { color: var(--muted); font-size: .88rem; }
+.table-wrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.table th, .table td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table th { color: var(--muted); font-weight: 600; }
+.reports { list-style: none; padding: 0; margin: 0; display: grid; gap: .55rem; }
+.report { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); padding: .65rem .85rem; }
+.report p { margin: .25rem 0 0; }

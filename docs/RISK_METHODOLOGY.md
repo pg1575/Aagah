@@ -62,6 +62,14 @@ Severe → high, Moderate → medium, Minor → low) sits beside the official wo
 2026 the live feed held a Himachal avalanche warning issued at 14:34 and updated at 16:34, 16:39 and 16:48;
 before this change all four showed as separate warnings, now only the 16:48 message is in force.
 
+## Traveller reports
+
+Reports from travellers (road blocked, landslide, flooding, snow, fog, accident) are shown next to the route
+and on place pages only after a moderator approves them, and only until they expire (fog and accidents 6 h,
+road blocks and flooding 12 h, landslides and snow 24 h). They are labelled as not official and are never
+counted in a stretch's level or a trip's risk: Aagah cannot verify them, and a false report must not make a
+road look safe or unsafe.
+
 ## Known limits
 - No live road closures, landslides on the road, or traffic (no official feed found).
 - Warnings are those in force at the time of the check; new warnings can be issued later.

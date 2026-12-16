@@ -1,7 +1,8 @@
 // Journey check: the drive stretch by stretch, at the hour you will be there.
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { ReportForm, ReportList } from '../components/Reports'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api, type SearchHit } from '../lib/api'
+import { api, type SearchHit, type TravellerReport } from '../lib/api'
 import { useApp } from '../lib/app'
 import { ErrorBox, Page } from '../components/Layout'
 import { SearchBox } from '../components/SearchBox'
@@ -15,7 +16,7 @@ interface Stretch {
 interface Stop { name: string; kind: string; lat: number; lon: number; district?: string }
 interface Option {
   label: string; why: string; distance_km: number; drive_h: number; level: string; arrive: string
-  counts: Record<string, number>; stretches: Stretch[]; stops: Stop[]; coordinates: number[][]
+  counts: Record<string, number>; stretches: Stretch[]; stops: Stop[]; coordinates: number[][]; traveller_reports?: TravellerReport[]
 }
 interface Result { origin: { name: string; district: string }; destination: { name: string; district: string }; depart: string
   options: Option[]; not_checked: string[]; sources: string[] }
@@ -120,6 +121,10 @@ export default function Journey() {
             </ul>
             <p className="hint">{t('journey_osm_note')}</p>
           </>}
+
+          <h3 style={{ marginTop: '1.4rem' }}>{t('rp_on_route')}</h3>
+          <ReportList reports={opt.traveller_reports ?? []} empty={t('rp_none')} />
+          <div style={{ marginTop: '.5rem' }}><ReportForm /></div>
 
           <div className="alert-box soft" style={{ marginTop: '1.2rem' }}>
             <b>{t('journey_not_checked')}</b>

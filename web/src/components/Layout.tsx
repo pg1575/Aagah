@@ -40,6 +40,7 @@ export function TopBar({ overHero = false }: { overHero?: boolean }) {
         <NavLink to="/trips">{t('nav_trips')}</NavLink>
         <NavLink to="/alerts">{t('nav_alerts')}</NavLink>
         <NavLink to={user ? '/account' : '/signin'}>{user ? t('nav_account') : t('nav_signin')}</NavLink>
+        {user?.role && <NavLink to="/admin">{t('ad_title')}</NavLink>}
       </nav>
       <div className="spacer" />
       <ThemeSwitch />

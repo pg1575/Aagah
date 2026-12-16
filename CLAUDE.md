@@ -20,6 +20,8 @@ Owner: pg1575. Users are Indian travellers; the UI is English and Hindi.
   - `planner.py` rules planner (`make_plan`); `ai.py` Claude planner and trip assistant (off without a key)
   - `auth.py` Google, email link, phone OTP (`sms.py`, MSG91); `trips.py` (family links expire/renew/views),
     `safety.py` (check-in: remind traveller, then email contacts after the grace period; SOS), `push.py`
+  - `admin.py` /api/admin/* (roles admin/moderator via `require_role`, AAGAH_ADMIN_EMAILS; audit log);
+    `reports.py` traveller reports: moderated, expiring, scrubbed, never official, not counted in risk
   - `notify.py` notification log: every email/push attempt with an honest status, masked recipient (`/api/notifications`)
   - `db.py` timestamps use `UTCDateTime` (SQLite drops offsets); `_add_missing_columns` adds new nullable columns to old DBs
   - `shop.py` + `kit/` Instamart MCP client: matching, cart, checkout (Cash or UPI), new addresses
@@ -28,7 +30,7 @@ Owner: pg1575. Users are Indian travellers; the UI is English and Hindi.
   - `src/three/MonsoonScene.ts` the 3D scene (InstancedMesh columns, night/day looks, context-loss recovery)
   - `src/components/MonsoonHero.tsx` home hero; `CompactScene.tsx` close-up on place pages; `MapView.tsx`
   - `src/pages/*` Home, Destination, Explore, Plan, Journey, Trips, Trip, Kit, Shared, Sos, Alerts
-    (alert centre), AlertDetail, Sources (/status), Account, About
+    (alert centre), AlertDetail, Sources (/status), Admin (/admin), Account, About
   - `src/styles.css` all styles; light theme in `:root`, dark in `:root[data-theme='dark']` (colour tokens only)
   - `src/lib/strings.ts` English and Hindi strings; `lib/app.tsx` user, language, theme, battery-light mode
 - `stub_server/` local stand-in for Swiggy's Instamart MCP (not Swiggy). Includes UPI and create_address.
@@ -42,7 +44,7 @@ Owner: pg1575. Users are Indian travellers; the UI is English and Hindi.
 cd web && npm ci && npm run build          # the API serves web/dist
 cd api && python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 cd api && uvicorn aagah_api.main:app --port 8000      # http://localhost:8000
-cd api && pytest -q                         # 50 tests; live services replaced by fixtures in api/tests/fixtures
+cd api && pytest -q                         # 55 tests; live services replaced by fixtures in api/tests/fixtures
 python -m stub_server.instamart_stub        # from repo root, for the trip kit (http://127.0.0.1:8765)
 cd web && npm run dev                       # http://localhost:5173, proxies /api to :8000
 ```
