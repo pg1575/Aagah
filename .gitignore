@@ -14,3 +14,4 @@ android/local.properties
 *.keystore
 api/vapid_private.pem
 api/aagah_user.sqlite*
+qa-out/

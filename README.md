@@ -54,7 +54,8 @@ docker build -t aagah .
 docker run -p 8000:8000 --env-file .env -v aagah-data:/data aagah
 ```
 
-Put it behind HTTPS (required for sign-in cookies, the service worker and push). Settings are in `.env.example`:
+Put it behind HTTPS (required for sign-in cookies, the service worker and push). Full steps, blockers,
+backups and incident playbooks: `docs/DEPLOYMENT.md`, `docs/BACKUP_AND_RESTORE.md`, `docs/INCIDENT_RESPONSE.md`. Settings are in `.env.example`:
 Google OAuth client, SMTP, VAPID key, database URL, and the Instamart MCP address.
 
 ## How it is built

@@ -106,3 +106,13 @@ def test_report_rate_limit(signed_in):
 
 def test_reports_need_sign_in(client):
     assert client.post('/api/reports', json={'kind': 'fog', 'lat': 28.9, 'lon': 77.0}).status_code == 401
+
+
+def test_security_headers(client):
+    r = client.get('/api/health')
+    h = r.headers
+    assert h['x-content-type-options'] == 'nosniff' and h['x-frame-options'] == 'DENY'
+    csp = h['content-security-policy']
+    assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp and "object-src 'none'" in csp
+    assert 'unsafe-eval' not in csp and "script-src 'self'" in csp
+    assert h['cache-control'] == 'no-store'

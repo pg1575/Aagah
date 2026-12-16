@@ -46,9 +46,10 @@ Owner: pg1575. Users are Indian travellers; the UI is English and Hindi.
 cd web && npm ci && npm run build          # the API serves web/dist
 cd api && python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 cd api && uvicorn aagah_api.main:app --port 8000      # http://localhost:8000
-cd api && pytest -q                         # 59 tests; live services replaced by fixtures in api/tests/fixtures
+cd api && pytest -q                         # 60 tests; live services replaced by fixtures in api/tests/fixtures
 python -m stub_server.instamart_stub        # from repo root, for the trip kit (http://127.0.0.1:8765)
 cd web && npm run dev                       # http://localhost:5173, proxies /api to :8000
+qa/run_browser_checks.sh                    # browser checks against a running server (see qa/README.md)
 ```
 Settings are environment variables; see `.env.example`. Without SMTP/SMS keys, sign-in links and codes appear
 on screen in development. Without `ANTHROPIC_API_KEY` the AI planner is hidden.
@@ -88,4 +89,8 @@ Not live yet (needs the owner's accounts): hosting with HTTPS and a domain, Goog
 MSG91 + DLT templates, Anthropic API key, Swiggy Builders Club approval and official logo, Google Play account
 and upload key, commercial terms for IMD data and Open-Meteo, a self-hosted OSRM.
 
-Docs: `docs/` holds the audit, research, risk methodology and roadmap (`IMPLEMENTATION_ROADMAP.md` is the order of work).
+CI: `.github/workflows/ci.yml` (pytest, web build, secret grep, Docker build). Security headers and CSP live in
+`main.py`; any new outside host (images, tiles, APIs) must be added to the CSP or the browser will block it.
+
+Docs: `docs/` holds the audit, research, risk methodology and roadmap (`IMPLEMENTATION_ROADMAP.md` is the order of work;
+`FINAL_IMPLEMENTATION_REPORT.md` is where it stands; `BUG_REGISTER.md` lists fixed and open bugs).

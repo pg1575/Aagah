@@ -14,5 +14,5 @@ Order chosen for safety value per unit of work. Each step ends with tests, build
 | 8 | Notifications log with attempted vs delivered (done; per-user view; admin view comes with step 7) | 17 | — |
 | 9 | Images from Wikimedia Commons with licence manifest (done) | 19 | Commons API |
 | 10 | Community reports with moderation (done) | 7 | step 7 |
-| 11 | QA documents, CI workflow, deployment and incident guides | 22, 24 | — |
+| 11 | QA documents, CI workflow, deployment and incident guides (done) | 22, 24 | — |
 | 12 | Launch: accounts, hosting, licences, store listing, device tests | 25 phase 5 | owner |

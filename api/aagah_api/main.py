@@ -52,12 +52,39 @@ for r in (public.router, auth.router, trips.router, safety.router, push.router, 
     app.include_router(r)
 
 
+def _inline_script_hashes() -> str:
+    """CSP hashes for the small inline script(s) in the built index.html (the theme is set before first paint)."""
+    import base64
+    import hashlib
+    import re
+    index = settings.web_dist / 'index.html'
+    if not index.exists():
+        return ''
+    found = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', index.read_text(encoding='utf-8'), re.S)
+    return ' '.join(f"'sha256-{base64.b64encode(hashlib.sha256(x.encode()).digest()).decode()}'" for x in found)
+
+
+# What the pages may load. Maps: OpenFreeMap tiles, styles, glyphs and sprites; photos: Wikimedia thumbnails.
+CSP = ("default-src 'self'; "
+       f"script-src 'self' {_inline_script_hashes()}; "
+       "style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org https://*.openfreemap.org; "
+       "connect-src 'self' https://*.openfreemap.org; "
+       "font-src 'self' data:; worker-src 'self' blob:; child-src 'self' blob:; "
+       "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'")
+
+
 @app.middleware('http')
 async def security_headers(request: Request, call_next):
     resp = await call_next(request)
     resp.headers.setdefault('X-Content-Type-Options', 'nosniff')
     resp.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     resp.headers.setdefault('Permissions-Policy', 'geolocation=(self), camera=(), microphone=()')
+    resp.headers.setdefault('X-Frame-Options', 'DENY')
+    if not request.url.path.startswith('/api/docs'):
+        resp.headers.setdefault('Content-Security-Policy', CSP)
+    if settings.secure_cookies:
+        resp.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
     if request.url.path.startswith('/api/'):
         resp.headers.setdefault('Cache-Control', 'no-store')
     elif request.url.path.startswith(('/assets/', '/data/', '/fonts/')):

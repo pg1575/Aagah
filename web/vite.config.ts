@@ -4,8 +4,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { execSync } from 'node:child_process'
 
 // Which commit this build came from, shown in the footer so you can tell an old build from a new one.
-let commit = 'dev'
-try { commit = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() } catch { /* not a git checkout */ }
+let commit = process.env.AAGAH_COMMIT || 'dev'
+if (!process.env.AAGAH_COMMIT) try { commit = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() } catch { /* not a git checkout */ }
 const built = new Date().toISOString().slice(0, 16).replace('T', ' ')
 
 export default defineConfig({
