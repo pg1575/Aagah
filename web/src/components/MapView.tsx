@@ -19,7 +19,7 @@ export function MapView({ center, points = [], route, boundary, zoom = 9, height
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MLMap | null>(null)
-  const { lite, theme } = useApp()
+  const { lite, theme, t } = useApp()
   const look = LOOK[theme]
   const [show, setShow] = useState(!lite)
   const [error, setError] = useState(false)
@@ -80,8 +80,8 @@ export function MapView({ center, points = [], route, boundary, zoom = 9, height
 
   return (
     <div className="mapbox" style={{ height }}>
-      {!show && <div className="loadmap"><button className="btn" onClick={() => setShow(true)}>Show map</button></div>}
-      {error && <div className="loadmap"><p className="muted">The map could not load.</p></div>}
+      {!show && <div className="loadmap"><button className="btn" onClick={() => setShow(true)}>{t('show_map')}</button></div>}
+      {error && <div className="loadmap"><p className="muted">{t('map_failed')}</p></div>}
       <div ref={ref} style={{ position: 'absolute', inset: 0 }} />
     </div>
   )

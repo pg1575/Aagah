@@ -24,9 +24,9 @@ export default function Alerts() {
     setData(null); setError(null)
     if (scope === 'near') {
       if (!pos) {
-        if (!navigator.geolocation) { setError(new Error('This device cannot share its location. Use All of India instead.')); return }
+        if (!navigator.geolocation) { setError(new Error(t('alerts_no_geo'))); return }
         navigator.geolocation.getCurrentPosition((p) => setPos({ lat: p.coords.latitude, lon: p.coords.longitude }),
-          () => setError(new Error('Turn on location to see warnings where you are. Your location is only used for this search.')), { timeout: 10000 })
+          () => setError(new Error(t('alerts_loc_off'))), { timeout: 10000 })
         return
       }
       api<AlertsResponse>(`/api/alerts?lat=${pos.lat}&lon=${pos.lon}`).then(setData).catch(setError)
@@ -46,39 +46,39 @@ export default function Alerts() {
 
   async function enablePush() {
     const r = await subscribePush().catch(() => 'unsupported' as const)
-    setPush(r === 'ok' ? 'Notifications are on. We will tell you when a warning covers one of your trips.'
-      : r === 'denied' ? 'Notifications are blocked for Aagah in your browser settings.' : 'This browser cannot receive notifications. Install Aagah to your home screen and try again.')
+    setPush(r === 'ok' ? t('alerts_push_on')
+      : r === 'denied' ? t('alerts_push_denied') : t('alerts_push_unsupported'))
   }
 
   return (
     <Page title={t('nav_alerts')}>
-      <h1>Official warnings</h1>
-      <p className="muted" style={{ margin: '.4rem 0 1rem', maxWidth: '44rem' }}>From NDMA’s SACHET system, which carries warnings from IMD, CWC, GSI, DGRE, INCOIS, state disaster authorities and others. Aagah checks it every 10 minutes and shows each warning as issued: we never change its severity.</p>
+      <h1>{t('alerts_title')}</h1>
+      <p className="muted" style={{ margin: '.4rem 0 1rem', maxWidth: '44rem' }}>{t('alerts_intro')}</p>
       <div className="section-head">
-        <div className="seg" role="group" aria-label="Which warnings">
-          <button aria-pressed={scope === 'india'} onClick={() => setScope('india')}>All of India</button>
-          <button aria-pressed={scope === 'near'} onClick={() => setScope('near')}>Where I am</button>
-          <button aria-pressed={scope === 'cancelled'} onClick={() => setScope('cancelled')}>Recently cancelled</button>
+        <div className="seg" role="group" aria-label={t('alerts_which')}>
+          <button aria-pressed={scope === 'india'} onClick={() => setScope('india')}>{t('alerts_india')}</button>
+          <button aria-pressed={scope === 'near'} onClick={() => setScope('near')}>{t('alerts_near')}</button>
+          <button aria-pressed={scope === 'cancelled'} onClick={() => setScope('cancelled')}>{t('alerts_cancelled')}</button>
         </div>
-        {user && <button className="btn small" onClick={enablePush}>Notify me about my trips</button>}
+        {user && <button className="btn small" onClick={enablePush}>{t('alerts_notify')}</button>}
       </div>
       {push && <p className="alert-box ok">{push}</p>}
       {data && all.length > 0 && (
-        <div className="filters" role="group" aria-label="Filter warnings">
-          <label>Hazard<select value={hazard} onChange={(e) => setHazard(e.target.value)}><option value="">All</option>{options.hazards.map((h) => <option key={h}>{h}</option>)}</select></label>
-          <label>Severity as issued<select value={severity} onChange={(e) => setSeverity(e.target.value)}><option value="">All</option>{SEVERITIES.map((h) => <option key={h}>{h}</option>)}</select></label>
-          <label>Issued by<select value={issuer} onChange={(e) => setIssuer(e.target.value)}><option value="">All</option>{options.issuers.map((h) => <option key={h}>{h}</option>)}</select></label>
-          <label>Place or text<input type="search" value={q} placeholder="District, state…" onChange={(e) => setQ(e.target.value)} /></label>
-          {filtered && <button className="btn small" onClick={() => { setHazard(''); setSeverity(''); setIssuer(''); setQ('') }}>Clear filters</button>}
+        <div className="filters" role="group" aria-label={t('alerts_filter')}>
+          <label>{t('alerts_hazard')}<select value={hazard} onChange={(e) => setHazard(e.target.value)}><option value="">{t('all')}</option>{options.hazards.map((h) => <option key={h}>{h}</option>)}</select></label>
+          <label>{t('alerts_severity')}<select value={severity} onChange={(e) => setSeverity(e.target.value)}><option value="">{t('all')}</option>{SEVERITIES.map((h) => <option key={h}>{h}</option>)}</select></label>
+          <label>{t('alerts_issuer')}<select value={issuer} onChange={(e) => setIssuer(e.target.value)}><option value="">{t('all')}</option>{options.issuers.map((h) => <option key={h}>{h}</option>)}</select></label>
+          <label>{t('alerts_place')}<input type="search" value={q} placeholder={t('alerts_place_ph')} onChange={(e) => setQ(e.target.value)} /></label>
+          {filtered && <button className="btn small" onClick={() => { setHazard(''); setSeverity(''); setIssuer(''); setQ('') }}>{t('alerts_clear')}</button>}
         </div>
       )}
-      {data && <p className="muted small" role="status">{filtered ? `${shown.length} of ${all.length}` : all.length} {scope === 'cancelled' ? 'cancelled' : 'in force'}.</p>}
+      {data && <p className="muted small" role="status">{t(scope === 'cancelled' ? 'alerts_count_cancelled' : 'alerts_count_force', { n: filtered ? t('n_of', { a: shown.length, b: all.length }) : all.length })}</p>}
       {error ? <ErrorBox error={error} /> : null}
       <div style={{ marginTop: '1rem' }}>
         {error ? null : data === null ? <div className="skeleton" style={{ height: 240 }} /> :
           <WarningsList alerts={shown} stale={data.stale ? data : null}
-            empty={filtered ? 'No warning matches these filters.' : scope === 'near' ? 'No official warning covers where you are right now.'
-              : scope === 'cancelled' ? 'No warnings were cancelled recently.' : 'No warnings in force right now.'} />}
+            empty={filtered ? t('alerts_no_match') : scope === 'near' ? t('alerts_none_near')
+              : scope === 'cancelled' ? t('alerts_none_cancelled') : t('alerts_none')} />}
       </div>
     </Page>
   )

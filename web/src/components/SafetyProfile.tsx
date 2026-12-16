@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { api, type Alert, type HelpPoint } from '../lib/api'
 import { useApp } from '../lib/app'
 import { fmtDateTime } from '../lib/format'
+import type { Key } from '../lib/strings'
 import { WarningsList } from './blocks'
 
 type Report = { id: number; kind: string; kind_label: string; text: string; place: string | null; created: string; label: string; note: string | null; distance_km: number }
@@ -14,9 +15,9 @@ type Profile = {
   typical: { heavy_rain_months: string[]; hot_months: string[]; cold_night_months: string[]; terrain: string[] }
   community: { reports: Report[] }; unknown: string[]; emergency: { number: string; label: string }[]
 }
-const KINDS: [string, string][] = [['blocked_road', 'Road blocked'], ['waterlogging', 'Waterlogging or flooding'], ['disruption', 'Local disruption'],
-  ['facility_closed', 'Facility closed or unavailable'], ['wrong_listing', 'Wrong place on the map'], ['safety_issue', 'Safety concern']]
-const NEAR: [string, string][] = [['hospital', 'Hospital'], ['police', 'Police'], ['pharmacy', 'Pharmacy'], ['fuel', 'Fuel']]
+const KINDS: [string, Key][] = [['blocked_road', 'rep_blocked_road'], ['waterlogging', 'rep_waterlogging'], ['disruption', 'rep_disruption'],
+  ['facility_closed', 'rep_facility_closed'], ['wrong_listing', 'rep_wrong_listing'], ['safety_issue', 'rep_safety_issue']]
+const NEAR: [string, Key][] = [['hospital', 'help_hospital'], ['police', 'help_police'], ['pharmacy', 'help_pharmacy'], ['fuel', 'help_fuel']]
 
 function Tag({ children }: { children: string }) { return <span className="src-tag">{children}</span> }
 
@@ -34,41 +35,41 @@ export function SafetyProfile({ lat, lon, cell, elevation, place }: { lat: numbe
     try {
       const r = await api<{ message: string }>('/api/reports', { method: 'POST', json: { kind, lat, lon, place, text } })
       setMsg(r.message); setOpen(false); setText('')
-    } catch (e) { setMsg(e instanceof Error ? e.message : 'Could not send.') }
+    } catch (e) { setMsg(e instanceof Error ? e.message : t('could_not_send')) }
   }
   if (p === null) return <div className="skeleton" style={{ height: 160 }} />
   if (p === 'failed') return <p className="alert-box soft">{t('safety_failed')}</p>
   const typ = p.typical
   return (
     <div className="safety-profile">
-      <div className="sp-block"><h3>{t('sp_official')} <Tag>Official</Tag></h3>
+      <div className="sp-block"><h3>{t('sp_official')} <Tag>{t('sp_tag_official')}</Tag></h3>
         <WarningsList alerts={p.official.warnings} stale={p.official.stale ? p.official : null} empty={t('no_warnings')} /></div>
 
-      <div className="sp-block"><h3>{t('sp_help')} <Tag>From the map (unverified)</Tag></h3>
+      <div className="sp-block"><h3>{t('sp_help')} <Tag>{t('sp_tag_map')}</Tag></h3>
         <ul className="sp-near">{NEAR.map(([k, label]) => { const h = p.help.nearest[k]; return (
-          <li key={k}><b>{label}</b>{h ? <> {h.name}, {h.distance_km} km{' '}
-            <a href={`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lon}`} target="_blank" rel="noreferrer">Directions</a></> : <span className="muted"> none within 60 km on the map</span>}</li>) })}</ul>
-        <p className="small muted">{p.help.hospitals_10km} hospitals and {p.help.police_10km} police points within 10 km on OpenStreetMap{p.help.downloaded ? ` (downloaded ${p.help.downloaded})` : ''}. Not checked by Aagah: call before you go.</p></div>
+          <li key={k}><b>{t(label)}</b>{h ? <> {h.name}, {t('km_n', { n: h.distance_km })}{' '}
+            <a href={`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lon}`} target="_blank" rel="noreferrer">{t('directions')}</a></> : <span className="muted"> {t('sp_none_60')}</span>}</li>) })}</ul>
+        <p className="small muted">{t('sp_counts', { h: p.help.hospitals_10km, p: p.help.police_10km, dl: p.help.downloaded ? t('sp_downloaded', { d: p.help.downloaded }) : '' })}</p></div>
 
-      <div className="sp-block"><h3>{t('sp_typical')} <Tag>Typical weather (record)</Tag></h3>
+      <div className="sp-block"><h3>{t('sp_typical')} <Tag>{t('src_climatology')}</Tag></h3>
         <ul className="small">
-          <li>Heavy rain in 1 year in 5 or more: {typ.heavy_rain_months.join(', ') || 'no month'}</li>
-          <li>40 °C days in 1 year in 4 or more: {typ.hot_months.join(', ') || 'no month'}</li>
-          <li>Nights at 5 °C or colder in 1 year in 4 or more: {typ.cold_night_months.join(', ') || 'no month'}</li>
+          <li>{t('sp_heavy_months', { m: typ.heavy_rain_months.join(', ') || t('no_month') })}</li>
+          <li>{t('sp_hot_months', { m: typ.hot_months.join(', ') || t('no_month') })}</li>
+          <li>{t('sp_cold_months', { m: typ.cold_night_months.join(', ') || t('no_month') })}</li>
           {typ.terrain.map((x) => <li key={x}>{x}</li>)}
         </ul></div>
 
-      <div className="sp-block"><h3>{t('sp_community')} <Tag>Community reports (moderated)</Tag></h3>
+      <div className="sp-block"><h3>{t('sp_community')} <Tag>{t('sp_tag_community')}</Tag></h3>
         {p.community.reports.length ? <ul className="findings">{p.community.reports.map((r) => (
           <li key={r.id} className="finding moderate"><b>{r.kind_label}</b> <span className="src-tag">{r.label}</span>
-            <span className="small muted"> · {r.distance_km} km · {fmtDateTime(r.created)} IST</span>
-            <p className="small">{r.text}</p>{r.note && <p className="small"><b>Aagah:</b> {r.note}</p>}</li>))}</ul>
+            <span className="small muted"> · {t('km_n', { n: r.distance_km })} · {fmtDateTime(r.created)} IST</span>
+            <p className="small">{r.text}</p>{r.note && <p className="small"><b>{t('aagah_colon')}</b> {r.note}</p>}</li>))}</ul>
           : <p className="small muted">{t('sp_no_reports')}</p>}
         {msg && <p className="alert-box ok" role="status">{msg}</p>}
         {user ? (open ? (
           <div className="panel" style={{ display: 'grid', gap: '.6rem', marginTop: '.5rem' }}>
             <label className="field"><span>{t('report_kind')}</span>
-              <select value={kind} onChange={(e) => setKind(e.target.value)}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+              <select value={kind} onChange={(e) => setKind(e.target.value)}>{KINDS.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</select></label>
             <label className="field"><span>{t('report_text')}</span>
               <textarea rows={3} maxLength={600} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('report_hint')} /></label>
             <p className="small muted">{t('report_rules')}</p>

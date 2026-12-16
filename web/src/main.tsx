@@ -2,6 +2,7 @@ import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Link, RouterProvider } from 'react-router-dom'
 import { registerSW } from 'virtual:pwa-register'
+import { startCheckinSync } from './lib/offline'
 import './styles.css'
 import { AppProvider } from './lib/app'
 import { Loading, Page } from './components/Layout'
@@ -47,6 +48,7 @@ const router = createBrowserRouter([
 ])
 
 registerSW({ immediate: true })
+startCheckinSync()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

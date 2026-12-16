@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, type DestinationData, type Forecast } from '../lib/api'
 import { useApp } from '../lib/app'
-import { KIND_LABEL, metres, weekIndex, weekLabel } from '../lib/format'
+import { KIND_LABEL, kindLabel, metres, weekIndex, weekLabel } from '../lib/format'
 import { ErrorBox, Loading, Page } from '../components/Layout'
 import { CompactScene } from '../components/CompactScene'
 import { ForecastRow, HelpList, MonthGrid, Photo, PlaceGrid, YearStrips } from '../components/blocks'
@@ -42,7 +42,7 @@ export default function Destination() {
     ...data.help.filter((h) => h.kind === 'hospital' || h.kind === 'police').map((h) => ({ lat: h.lat, lon: h.lon, label: h.name, kind: 'help' as const })),
   ] : [], [data])
 
-  if (error) return <Page title="Not found"><ErrorBox error={error} retry={load} /></Page>
+  if (error) return <Page title={t('not_found')}><ErrorBox error={error} retry={load} /></Page>
   if (!data) return <Page><Loading lines={6} /></Page>
   const s = data.spot
   const now = { rainy: data.climate.rainy[week], heavy: data.climate.heavy[week], hot: data.climate.hot[week], cold: data.climate.cold[week] }
@@ -52,12 +52,12 @@ export default function Destination() {
       {heroImg && data.place && <Photo img={heroImg} alt={`${data.place.name}, ${s.district}, ${s.state}`} hero />}
       <div className="dest-head">
         <div>
-          <p className="where">{data.place ? `${KIND_LABEL[data.place.kind] ?? 'Place'} · ` : ''}PIN {s.pin}{data.offices.length ? `, ${data.offices.slice(0, 3).join(', ')}` : ''}</p>
+          <p className="where">{data.place ? `${data.place.kind in KIND_LABEL ? kindLabel(t, data.place.kind) : t('place')} · ` : ''}{t('pin_label', { pin: s.pin })}{data.offices.length ? `, ${data.offices.slice(0, 3).join(', ')}` : ''}</p>
           <h1>{s.name}</h1>
           <p className="muted" style={{ fontSize: '1.1rem' }}>{s.district}, {s.state}</p>
           {data.place?.description && <p style={{ marginTop: '.4rem' }}>{data.place.description.charAt(0).toUpperCase() + data.place.description.slice(1)}</p>}
           <dl className="facts">
-            {s.elevation != null && <div><dt>Height above sea level</dt><dd>{metres(s.elevation)}</dd></div>}
+            {s.elevation != null && <div><dt>{t('dest_height')}</dt><dd>{metres(s.elevation)}</dd></div>}
             <div><dt>{t('best_months')}</dt><dd>{data.best_months.join(', ')}</dd></div>
           </dl>
           <div className="actions">
@@ -71,21 +71,21 @@ export default function Destination() {
       <section className="section">
         <h2>{t('this_year')}: {weekLabel(week)}</h2>
         <p style={{ margin: '.3rem 0 .8rem', fontSize: '1.08rem' }}>
-          Rain on {now.rainy}% of days. Heavy rain in {now.heavy}% of years. A 40 °C day in {now.hot}% of years. A night at 5 °C or colder in {now.cold}% of years.
+          {t('dest_now', { r: now.rainy, h: now.heavy, hot: now.hot, c: now.cold })}
         </p>
         <YearStrips weeks={data.climate} />
       </section>
 
       <section className="section">
         <h2>{t('best_months')}</h2>
-        <p className="muted" style={{ margin: '.2rem 0 .7rem' }}>Scored on rain, heavy rain, heat and cold nights. Festivals, snow and crowds are up to you.</p>
+        <p className="muted" style={{ margin: '.2rem 0 .7rem' }}>{t('dest_scored')}</p>
         <MonthGrid months={data.months} best={data.best_months} />
       </section>
 
       <section className="section">
         <h2>{t('forecast')}</h2>
         {forecast === null ? <div className="skeleton" style={{ height: 120, marginTop: 8 }} /> : forecast === 'off'
-          ? <p className="muted">The live forecast is not available right now.</p>
+          ? <p className="muted">{t('dest_no_fc')}</p>
           : <ForecastRow days={forecast.days} source={forecast.source} fetched={forecast.fetched} />}
       </section>
 
@@ -95,9 +95,9 @@ export default function Destination() {
       </section>
 
       <section className="section">
-        <h2>Map</h2>
+        <h2>{t('map')}</h2>
         <div style={{ marginTop: '.6rem' }}><MapView center={s} points={points} boundary={boundary} zoom={9.5} /></div>
-        <p className="hint">Amber: {s.name}. Blue: places to see. Red: hospitals and police in our data. The dashed line is the district.</p>
+        <p className="hint">{t('dest_map_hint', { name: s.name })}</p>
       </section>
 
       {data.places.length > 0 && (

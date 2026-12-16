@@ -496,3 +496,5 @@ html[data-lite='1'] *, html[data-lite='1'] *::before, html[data-lite='1'] *::aft
 .sp-near { list-style: none; padding: 0; margin: 0; display: grid; gap: .3rem; }
 .sp-near b { display: inline-block; min-width: 5.5rem; }
 textarea { width: 100%; font: inherit; padding: .5rem; border: 1px solid var(--field-line); border-radius: var(--radius); background: var(--field-bg); color: var(--ink); }
+label.check { display: flex; gap: .6rem; align-items: center; min-height: 40px; cursor: pointer; }
+label.check input { width: 1.25rem; height: 1.25rem; flex: none; accent-color: var(--accent); }

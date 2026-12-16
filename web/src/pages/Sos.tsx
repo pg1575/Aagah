@@ -3,19 +3,17 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, type Contact, type HelpPoint } from '../lib/api'
 import { useApp } from '../lib/app'
+import type { Key } from '../lib/strings'
 import { BottomNav, TopBar } from '../components/Layout'
 import { IconPhone, IconPin } from '../components/icons'
 import { Facility } from '../components/Facility'
 
-const NUMBERS = [
-  ['112', 'All emergencies (police, fire, ambulance)'], ['108', 'Ambulance (most states)'], ['100', 'Police'], ['101', 'Fire'],
-  ['1091', 'Women helpline'], ['1098', 'Childline'], ['1077', 'District disaster control room'], ['1363', 'Tourist helpline, 24x7'],
-]
+const NUMBERS = ['112', '108', '100', '101', '1091', '1098', '1077', '1363'] as const
 
 type Pos = { lat: number; lon: number; acc: number; at: number; stale?: boolean }
 const LAST = 'aagah.lastpos'
 function readLast(): Pos | null { try { const p = JSON.parse(localStorage.getItem(LAST) || 'null'); return p && typeof p.lat === 'number' ? { ...p, stale: true } : null } catch { return null } }
-const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago` }
+const ago = (t: number, tr: (k: Key, v?: Record<string, string | number>) => string) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? tr('ago_now') : m < 60 ? tr('ago_min', { n: m }) : m < 1440 ? tr('ago_h', { n: Math.round(m / 60) }) : tr('ago_days', { n: Math.round(m / 1440) }) }
 
 export default function Sos() {
   const { t, user } = useApp()
@@ -37,7 +35,7 @@ export default function Sos() {
   }, [])
   const locate = () => {
     const last = readLast()
-    if (!navigator.geolocation) { setPosErr('This phone cannot share its location.'); setPos(last); return }
+    if (!navigator.geolocation) { setPosErr(t('sos_no_geo')); setPos(last); return }
     setPosErr(null)
     navigator.geolocation.getCurrentPosition(
       (p) => {
@@ -46,8 +44,8 @@ export default function Sos() {
         try { localStorage.setItem(LAST, JSON.stringify(fresh)) } catch { /* storage full or blocked */ }
       },
       (e) => {
-        setPosErr(e.code === 1 ? 'Location permission is off for Aagah. Turn it on in your browser or phone settings to share where you are.'
-          : e.code === 3 ? 'Your phone could not get a location fix in time (no clear sky or weak GPS).' : 'Your phone could not find its location.')
+        setPosErr(e.code === 1 ? t('sos_perm_off')
+          : e.code === 3 ? t('sos_timeout') : t('sos_no_fix'))
         setPos(last)
       }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 })
   }
@@ -63,7 +61,7 @@ export default function Sos() {
     ? `I need help. ${pos.stale ? `My last known location (${when} IST)` : 'My location'}: ${mapLink} (accurate to about ${Math.round(pos.acc)} m). Coordinates ${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)}. Sent from Aagah.`
     : 'I need help. My phone could not find my location. Sent from Aagah.'
   async function copy() {
-    try { await navigator.clipboard.writeText(text); setCopied(true) } catch { setCopied(false); window.prompt('Copy this message:', text) }
+    try { await navigator.clipboard.writeText(text); setCopied(true) } catch { setCopied(false); window.prompt(t('sos_copy_prompt'), text) }
   }
 
   async function shareLocation() {
@@ -77,14 +75,14 @@ export default function Sos() {
         json: { lat: pos?.lat ?? null, lon: pos?.lon ?? null, accuracy_m: pos?.acc ?? null, located_at: pos ? new Date(pos.at).toISOString() : null } })
       const ok = r.accepted + r.logged_only
       setSosSent(ok > 0)
-      setSent(ok === 0 ? 'The emails could not be sent. Call your contacts or 112 directly.'
-        : `Email handed to the mail service for ${ok} of ${r.contacts} contact${r.contacts === 1 ? '' : 's'}. That does not mean they have seen it: call them too.`
-          + (r.failed ? ` ${r.failed} could not be sent.` : '') + (r.logged_only ? ' (Test server: no mail service is set up, so nothing actually left Aagah.)' : ''))
-    } catch (e) { setSent(e instanceof Error ? `${e.message} Call your contacts or 112 directly.` : 'Could not send. Call your contacts or 112 directly.') }
+      setSent(ok === 0 ? t('sos_email_none')
+        : t(r.contacts === 1 ? 'sos_email_ok_one' : 'sos_email_ok_many', { ok, n: r.contacts })
+          + (r.failed ? ` ${t('sos_email_failed', { n: r.failed })}` : '') + (r.logged_only ? ` ${t('sos_email_test')}` : ''))
+    } catch (e) { setSent(e instanceof Error ? `${e.message} ${t('sos_call_direct')}` : t('sos_could_not_send')) }
   }
   async function allOk() {
-    try { await api('/api/sos/ok', { method: 'POST' }); setSent('We emailed your contacts that you are OK.'); setSosSent(false) }
-    catch { setSent('Could not send the follow-up. Call your contacts to tell them you are OK.') }
+    try { await api('/api/sos/ok', { method: 'POST' }); setSent(t('sos_ok_sent')); setSosSent(false) }
+    catch { setSent(t('sos_ok_failed')) }
   }
 
   return (
@@ -92,27 +90,27 @@ export default function Sos() {
       <TopBar />
       <main>
         <h1 style={{ color: '#fff' }}>{t('sos_title')}</h1>
-        <a className="sos-call" href="tel:112" aria-label="Call 112: opens your phone's dialler">112<small>{t('call_112')}</small></a>
-        <p className="small" style={{ color: '#fff', textAlign: 'center', margin: '-.4rem 0 1rem' }}>Opens your phone’s dialler. Aagah does not call for you.</p>
-        {!online && <p className="alert-box soft" role="status">You are offline. Calls to 112 and SMS still work if you have mobile signal; sharing and email need data.</p>}
+        <a className="sos-call" href="tel:112" aria-label={t('sos_call_aria')}>112<small>{t('call_112')}</small></a>
+        <p className="small" style={{ color: '#fff', textAlign: 'center', margin: '-.4rem 0 1rem' }}>{t('sos_dialler')}</p>
+        {!online && <p className="alert-box soft" role="status">{t('sos_offline')}</p>}
         <div style={{ display: 'grid', gap: '.7rem' }}>
           <button className="btn primary" onClick={shareLocation}><IconPin /> {t('share_location')}</button>
-          <a className="btn" href={`sms:?&body=${encodeURIComponent(text)}`}>Send {pos ? 'location' : 'a message'} by SMS</a>
-          <button className="btn" onClick={copy}>{copied ? 'Copied' : 'Copy emergency message'}</button>
+          <a className="btn" href={`sms:?&body=${encodeURIComponent(text)}`}>{t(pos ? 'sos_sms_location' : 'sos_sms_message')}</a>
+          <button className="btn" onClick={copy}>{copied ? t('copied') : t('sos_copy')}</button>
           {user && contacts.some((c) => c.email) && (confirming
-            ? <div className="panel" role="alertdialog" aria-label="Confirm SOS email">
-                <p style={{ color: 'var(--ink)' }}>Email all your emergency contacts that you may need help, with your location?</p>
-                <div className="actions"><button className="btn primary" onClick={emailContacts}>Yes, send SOS email</button><button className="btn" onClick={() => setConfirming(false)}>Cancel</button></div>
+            ? <div className="panel" role="alertdialog" aria-label={t('sos_confirm_aria')}>
+                <p style={{ color: 'var(--ink)' }}>{t('sos_confirm_q')}</p>
+                <div className="actions"><button className="btn primary" onClick={emailContacts}>{t('sos_confirm_yes')}</button><button className="btn" onClick={() => setConfirming(false)}>{t('cancel')}</button></div>
               </div>
-            : <button className="btn" onClick={() => setConfirming(true)}>Email my emergency contacts</button>)}
+            : <button className="btn" onClick={() => setConfirming(true)}>{t('sos_email_contacts')}</button>)}
           {sent && <p role="status" style={{ color: '#fff' }}>{sent}</p>}
-          {sosSent && <button className="btn" onClick={allOk}>I’m OK now: tell my contacts</button>}
+          {sosSent && <button className="btn" onClick={allOk}>{t('sos_im_ok')}</button>}
         </div>
         <p className="muted small" style={{ marginTop: '.6rem' }} role="status">
-          {pos ? <>{pos.stale ? `Last known location from ${when} IST (${ago(pos.at)}): ` : 'Your location: '}{pos.lat.toFixed(5)}, {pos.lon.toFixed(5)}, accurate to about {pos.acc >= 1000 ? `${(pos.acc / 1000).toFixed(1)} km` : `${Math.round(pos.acc)} m`}.
-            {pos.acc > 500 && ' This is approximate: say a landmark when you call.'}</> : null}
-          {posErr && <> {posErr} <button className="linkbtn" onClick={locate}>Try again</button></>}
-          {!pos && !posErr && 'Finding your location…'}
+          {pos ? <>{pos.stale ? t('sos_last_known', { when, ago: ago(pos.at, t) }) : t('sos_your_location')}{pos.lat.toFixed(5)}, {pos.lon.toFixed(5)}{t('sos_accuracy', { d: pos.acc >= 1000 ? `${(pos.acc / 1000).toFixed(1)} km` : `${Math.round(pos.acc)} m` })}
+            {pos.acc > 500 && ` ${t('sos_approx')}`}</> : null}
+          {posErr && <> {posErr} <button className="linkbtn" onClick={locate}>{t('retry')}</button></>}
+          {!pos && !posErr && t('sos_finding')}
         </p>
 
         {contacts.length > 0 && (
@@ -120,7 +118,7 @@ export default function Sos() {
             <h2 style={{ color: '#fff' }}>{t('contacts')}</h2>
             <ul className="list" style={{ marginTop: '.6rem' }}>{contacts.map((c) => (
               <li key={c.id}><div className="grow"><span className="k">{c.name}</span></div>
-                {c.phone && <a className="btn small" style={{ width: 'auto' }} href={`tel:${c.phone}`}><IconPhone size={18} /> Call</a>}</li>))}</ul>
+                {c.phone && <a className="btn small" style={{ width: 'auto' }} href={`tel:${c.phone}`}><IconPhone size={18} /> {t('call')}</a>}</li>))}</ul>
           </section>
         )}
 
@@ -128,11 +126,11 @@ export default function Sos() {
           <h2 style={{ color: '#fff' }}>{t('nearest_help')}</h2>
           {pos && (
             <div className="chips" style={{ margin: '.6rem 0' }}>
-              <a className="chip" href={`https://www.google.com/maps/search/hospital/@${pos.lat},${pos.lon},14z`} target="_blank" rel="noreferrer">Hospitals near me</a>
-              <a className="chip" href={`https://www.google.com/maps/search/police+station/@${pos.lat},${pos.lon},14z`} target="_blank" rel="noreferrer">Police near me</a>
+              <a className="chip" href={`https://www.google.com/maps/search/hospital/@${pos.lat},${pos.lon},14z`} target="_blank" rel="noreferrer">{t('sos_hospitals')}</a>
+              <a className="chip" href={`https://www.google.com/maps/search/police+station/@${pos.lat},${pos.lon},14z`} target="_blank" rel="noreferrer">{t('sos_police')}</a>
             </div>
           )}
-          {help && help.length > 0 && <p className="small muted">From OpenStreetMap and Wikidata, not checked by Aagah: a place may be closed or not offer emergency care. Call ahead if you can.</p>}
+          {help && help.length > 0 && <p className="small muted">{t('sos_help_note')}</p>}
           {help && help.length > 0 && (
             <ul className="list">{help.map((h) => <Facility key={h.id} h={h} dark />)}</ul>
           )}
@@ -140,10 +138,10 @@ export default function Sos() {
 
         <section style={{ marginTop: '1.5rem' }}>
           <h2 style={{ color: '#fff' }}>{t('emergency_numbers')}</h2>
-          <ul className="list" style={{ marginTop: '.6rem' }}>{NUMBERS.map(([n, label]) => (
-            <li key={n}><div className="grow"><span className="k">{label}</span></div><a className="btn small" style={{ width: 'auto' }} href={`tel:${n}`}>{n}</a></li>))}</ul>
+          <ul className="list" style={{ marginTop: '.6rem' }}>{NUMBERS.map((n) => (
+            <li key={n}><div className="grow"><span className="k">{t(`sos_n_${n}`)}</span></div><a className="btn small" style={{ width: 'auto' }} href={`tel:${n}`}>{n}</a></li>))}</ul>
         </section>
-        {!user && <p className="muted small" style={{ marginTop: '1rem' }}><Link to="/signin?next=/account">Sign in</Link> to add emergency contacts and check-ins.</p>}
+        {!user && <p className="muted small" style={{ marginTop: '1rem' }}><Link to="/signin?next=/account">{t('nav_signin')}</Link> {t('sos_signin_rest')}</p>}
       </main>
       <BottomNav />
     </div>

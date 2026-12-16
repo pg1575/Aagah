@@ -189,34 +189,33 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
   const href = target ? (target.place_id ? `/p/${target.place_id}` : `/d/${target.pin}`) : '#'
 
   return (
-    <section className="hero" aria-label="India's weather through the year">
+    <section className="hero" aria-label={t('hero_aria')}>
       {children && <div className="hero-copy">{children}</div>}
       <div className="hero-stage">
-      {use3d ? <canvas key={rebuild} ref={canvasRef} className="scene" aria-label="3D map of India: one column per 25 km square, height shows the chosen weather measure for the selected week" />
-        : <canvas ref={flatRef} className="flat" aria-label="Map of India coloured by the chosen weather measure" />}
+      {use3d ? <canvas key={rebuild} ref={canvasRef} className="scene" aria-label={t('hero_canvas_3d')} />
+        : <canvas ref={flatRef} className="flat" aria-label={t('hero_canvas_flat')} />}
       {use3d && <p className="scene-note">{t('scene_hint')}</p>}
 
       {tip && tipInfo && (
         <div className="tip" style={{ left: tip.x, top: tip.y }}>
           <b>{tipInfo.name}</b>
-          <span className="muted">Week of {weekLabel(week)}{tipInfo.elev ? `, about ${metres(tipInfo.elev)}` : ''}</span>
+          <span className="muted">{t('week_of_x', { week: weekLabel(week) })}{tipInfo.elev ? t('about_elev', { m: metres(tipInfo.elev) }) : ''}</span>
           <dl>
-            <dt>Days with rain</dt><dd>{tipInfo.rainy}%</dd>
-            <dt>Years with heavy rain</dt><dd>{tipInfo.heavy}%</dd>
-            <dt>Years with a 40 °C day</dt><dd>{tipInfo.hot}%</dd>
-            <dt>Years with a 5 °C night</dt><dd>{tipInfo.cold}%</dd>
+            <dt>{t('hero_tip_rain')}</dt><dd>{tipInfo.rainy}%</dd>
+            <dt>{t('hero_tip_heavy')}</dt><dd>{tipInfo.heavy}%</dd>
+            <dt>{t('hero_tip_hot')}</dt><dd>{tipInfo.hot}%</dd>
+            <dt>{t('hero_tip_cold')}</dt><dd>{tipInfo.cold}%</dd>
           </dl>
         </div>
       )}
 
       {target && card && (
         <div className="dest-card" role="dialog" aria-label={target.name}>
-          <button className="close" aria-label="Close" onClick={() => { setPicked(null); onCloseFocus?.() }}>×</button>
-          <p className="muted small">{target.district}, {target.state}{target.elevation ? `, about ${metres(target.elevation)}` : ''}</p>
+          <button className="close" aria-label={t('close')} onClick={() => { setPicked(null); onCloseFocus?.() }}>×</button>
+          <p className="muted small">{target.district}, {target.state}{target.elevation ? t('about_elev', { m: metres(target.elevation) }) : ''}</p>
           <h3>{target.name}</h3>
           <p className="small" style={{ marginTop: '.4rem' }}>
-            Week of {weekLabel(week)}: rain on {card.rainy}% of days; heavy rain in {card.heavy}% of years;
-            a 40 °C day in {card.hot}%; a night at 5 °C or colder in {card.cold}%.
+            {t('hero_card', { week: weekLabel(week), r: card.rainy, h: card.heavy, hot: card.hot, c: card.cold })}
           </p>
           <div className="actions" style={{ marginTop: '.8rem' }}>
             <Link className="btn primary small" to={href}>{t('open_destination', { name: target.name })}</Link>
@@ -232,7 +231,7 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
             <div>
               <div className="readout" aria-live="polite"><small>{t('week_of')}</small>{weekLabel(week)}</div>
             </div>
-            <div className="metric-seg" role="group" aria-label="Measure">
+            <div className="metric-seg" role="group" aria-label={t('hero_measure')}>
               {METRICS.map((m) => (
                 <button key={m} aria-pressed={metric === m} onClick={() => setMetric(m)}>{t(`metric_${m}` as const)}</button>
               ))}
@@ -247,15 +246,15 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
               {tripWeeks && tripWeeks.length > 0 && (
                 <span className="trip" style={{ left: `${(tripWeeks[0] / 51) * 100}%`, width: `${Math.max(1.5, ((tripWeeks.length) / 52) * 100)}%` }} />
               )}
-              <input type="range" min={0} max={51} step={1} value={week} aria-label="Week of the year"
-                aria-valuetext={`Week of ${weekLabel(week)}`}
+              <input type="range" min={0} max={51} step={1} value={week} aria-label={t('hero_week_range')}
+                aria-valuetext={t('week_of_x', { week: weekLabel(week) })}
                 onChange={(e) => { setPlaying(false); setWeek(Number(e.target.value)) }} />
             </div>
           </div>
           <div className="months-axis" aria-hidden="true">{MONTHS.map((m) => <span key={m}>{m}</span>)}</div>
           <div className="legend" style={{ marginTop: '.4rem', marginLeft: 56 }}>
             <span>{t('less_often')}</span>{LEGEND[theme][metric].map((c) => <i key={c} style={{ background: c }} />)}<span>{t('more_often')}</span>
-            <span style={{ marginLeft: 'auto' }}>IMD gridded data, 2000–2025</span>
+            <span style={{ marginLeft: 'auto' }}>{t('hero_imd')}</span>
           </div>
         </div>
       </div>
