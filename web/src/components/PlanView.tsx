@@ -54,7 +54,7 @@ export function Overview({ plan }: { plan: Plan }) {
       <section className="section">
         <h2>Forecast for your dates</h2>
         {plan.forecast.length > 0
-          ? <><div style={{ marginTop: '.6rem' }}><ForecastRow days={plan.forecast} /></div><p className="hint">Source: {plan.forecast_source}. Updated when you refresh the trip.</p></>
+          ? <><div style={{ marginTop: '.6rem' }}><ForecastRow days={plan.forecast} source={plan.forecast_source ?? undefined} fetched={plan.forecast_fetched ?? null} /></div><p className="hint">Updated when you refresh the trip.</p></>
           : <p className="muted" style={{ marginTop: '.4rem' }}>Your trip starts beyond the 16-day forecast. Until then, the plan uses 26 years of weather records; refresh the trip in the last two weeks before you go.</p>}
       </section>
       <section className="section">

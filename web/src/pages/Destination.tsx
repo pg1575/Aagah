@@ -84,7 +84,7 @@ export default function Destination() {
         <h2>{t('forecast')}</h2>
         {forecast === null ? <div className="skeleton" style={{ height: 120, marginTop: 8 }} /> : forecast === 'off'
           ? <p className="muted">The live forecast is not available right now.</p>
-          : <><ForecastRow days={forecast.days} /><p className="hint">Source: {forecast.source}.</p></>}
+          : <ForecastRow days={forecast.days} source={forecast.source} fetched={forecast.fetched} />}
       </section>
 
       <section className="section">

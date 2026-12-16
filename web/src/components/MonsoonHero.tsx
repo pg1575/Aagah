@@ -72,7 +72,10 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
   const [picked, setPicked] = useState<Spot | null>(null)
   const [failed, setFailed] = useState(false)
   const reduced = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
-  const use3d = !lite && !failed && webglOK()
+  // A person can pick the flat map themselves (remembered on this device), e.g. if the 3D map misbehaves on their computer.
+  const [flatPref, setFlatPref] = useState(() => { try { return localStorage.getItem('aagah.map2d') === '1' } catch { return false } })
+  const chooseFlat = (v: boolean) => { setFlatPref(v); try { localStorage.setItem('aagah.map2d', v ? '1' : '0') } catch { /* private mode */ } }
+  const use3d = !lite && !failed && !flatPref && webglOK()
 
   useEffect(() => {
     loadSceneData().then(setData).catch(() => setFailed(true))
@@ -186,9 +189,18 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
       {use3d ? <canvas key={rebuild} ref={canvasRef} className="scene" aria-label="3D map of India: one column per 25 km square, height shows the chosen weather measure for the selected week" />
         : <canvas ref={flatRef} className="flat" aria-label="Map of India coloured by the chosen weather measure" />}
       {use3d && <p className="scene-note">{t('scene_hint')}</p>}
+      {!lite && !failed && webglOK() && (
+        <button type="button" className="map-mode" onClick={() => chooseFlat(!flatPref)} aria-pressed={flatPref}>
+          {flatPref ? 'Show 3D map' : 'Show flat map'}
+        </button>
+      )}
+      {use3d && location.search.includes('debug3d') && <Diag3D />}
 
+      {/* The tooltip stays mounted and only hides: adding and removing an element over a WebGL canvas makes
+          Chrome on macOS switch how it composites the canvas, which can flash it white. */}
+      <div className={`tip${tip && tipInfo ? '' : ' tip-off'}`} style={{ left: tip?.x ?? 0, top: tip?.y ?? 0 }} aria-hidden={!(tip && tipInfo)}>
       {tip && tipInfo && (
-        <div className="tip" style={{ left: tip.x, top: tip.y }}>
+        <>
           <b>{tipInfo.name}</b>
           <span className="muted">Week of {weekLabel(week)}{tipInfo.elev ? `, about ${metres(tipInfo.elev)}` : ''}</span>
           <dl>
@@ -197,8 +209,9 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
             <dt>Years with a 40 °C day</dt><dd>{tipInfo.hot}%</dd>
             <dt>Years with a 5 °C night</dt><dd>{tipInfo.cold}%</dd>
           </dl>
-        </div>
+        </>
       )}
+      </div>
 
       {target && card && (
         <div className="dest-card" role="dialog" aria-label={target.name}>
@@ -251,5 +264,18 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
         </div>
       </div>
     </section>
+  )
+}
+
+/** ?debug3d: what the 3D map has been through, to report a problem precisely. */
+function Diag3D() {
+  const [, tick] = useState(0)
+  useEffect(() => { const id = window.setInterval(() => tick((n) => n + 1), 1000); return () => window.clearInterval(id) }, [])
+  const d = (window as unknown as { __aagah3d?: { gpu: string; scenes: number; frames: number; lost: number; restored: number; resizes: number; slow: number; buffer: string; log: string[] } }).__aagah3d
+  if (!d) return null
+  return (
+    <div className="diag3d" aria-hidden="true">
+      {`GPU: ${d.gpu || 'unknown'}\nbuffer: ${d.buffer}  dpr: ${window.devicePixelRatio}\nscenes: ${d.scenes}  frames: ${d.frames}\ncontext lost: ${d.lost}  restored: ${d.restored}\nresizes: ${d.resizes}  frame gaps >250ms: ${d.slow}\n${d.log.slice(-6).join('\n')}`}
+    </div>
   )
 }

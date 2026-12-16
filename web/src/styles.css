@@ -436,3 +436,16 @@ html[data-lite='1'] *, html[data-lite='1'] *::before, html[data-lite='1'] *::aft
 .stretch-time { font-weight: 800; font-size: 1.15rem; min-width: 3.2rem; }
 .findings { margin: .45rem 0 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
 .findings li.high::marker { color: var(--red-ink); } .findings li.medium::marker { color: var(--amber-ink); }
+
+/* forecast lead-time groups */
+.fday .lead { display: block; font-size: .7rem; font-weight: 700; line-height: 1.2; min-height: 2.4em; color: var(--ink); }
+.fday .lead.hidden { visibility: hidden; }
+.fday.outlook { opacity: .82; border-style: dashed; }
+
+.tip.tip-off { opacity: 0; visibility: hidden; }
+.diag3d { position: absolute; z-index: 20; left: 8px; top: 72px; max-width: 360px; font: 12px/1.4 ui-monospace, Menlo, monospace;
+  background: rgba(0,0,0,.78); color: #fff; padding: 8px 10px; border-radius: 6px; white-space: pre-wrap; pointer-events: none; }
+.hero canvas.scene, .hero canvas.flat { background: var(--hero-bg); }
+.map-mode { position: absolute; z-index: 6; right: 16px; top: 108px; font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--hero-line); background: var(--hero-bar); color: var(--hero-strong); cursor: pointer; }
+.map-mode:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }

@@ -355,7 +355,7 @@ async def make_plan(req: PlanIn) -> dict:
         'months': climate.months(dest.cell),
         'best_months': climate.best_months(dest.cell),
         'climate': climate.cell_weeks(dest.cell),
-        'forecast': trip_fc, 'forecast_source': fc['source'] if fc else None,
+        'forecast': trip_fc, 'forecast_source': fc['source'] if fc else None, 'forecast_fetched': fc.get('fetched') if fc else None,
         'alerts': alerts_now,
         'route': route,
         'days': days,

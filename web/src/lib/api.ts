@@ -73,7 +73,7 @@ export interface RouteInfo {
 export interface KitItemOut { key: string; name: string; why: string; group: string; quantity: number; caution?: string | null; default_on: boolean }
 export interface Plan {
   version: number; request: PlanRequest; destination: Spot; origin: Spot | null; start: string; end: string
-  signals: Signals; months: MonthRow[]; best_months: string[]; climate: Weeks; forecast: ForecastDay[]; forecast_source: string | null
+  signals: Signals; months: MonthRow[]; best_months: string[]; climate: Weeks; forecast: ForecastDay[]; forecast_source: string | null; forecast_fetched?: string | null
   alerts: Alert[]; route: RouteInfo | null; days: Day[]; packing: { group: string; text: string }[]
   kit: { items: KitItemOut[]; advice: string[] }; places_considered: number
 }

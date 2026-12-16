@@ -53,14 +53,27 @@ const FLAG_TEXT: Record<string, string> = {
   thunder: 'Thunderstorm', snow: 'Snow', uv: 'Very high UV',
 }
 
-export function ForecastRow({ days }: { days: ForecastDay[] }) {
+// Forecast skill falls with lead time; these groups say how to use each part. They are not accuracy claims.
+const LEAD = [
+  { upto: 3, label: 'Next 3 days', hint: 'most reliable' },
+  { upto: 7, label: 'Days 4–7', hint: 'good for planning' },
+  { upto: 10, label: 'Days 8–10', hint: 'trend only' },
+  { upto: 16, label: 'Days 11–16', hint: 'outlook, often changes' },
+]
+
+export function ForecastRow({ days, source, fetched }: { days: ForecastDay[]; source?: string; fetched?: string | null }) {
+  const at = fetched ? new Date(fetched).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }) : null
   return (
+    <>
     <div className="forecast" role="list">
-      {days.map((d) => {
+      {days.map((d, i) => {
+        const g = LEAD.findIndex((x) => i < x.upto)
+        const first = i === 0 || LEAD.findIndex((x) => i - 1 < x.upto) !== g
         const danger = d.flags.some((f) => ['heavy_rain', 'very_heavy_rain', 'thunder', 'snow'].includes(f))
         const warn = !danger && d.flags.length > 0
         return (
-          <div role="listitem" key={d.date} className={`fday${danger ? ' danger' : warn ? ' warn' : ''}`}>
+          <div role="listitem" key={d.date} className={`fday${danger ? ' danger' : warn ? ' warn' : ''}${g >= 2 ? ' outlook' : ''}`}>
+            <span className={`lead${first ? '' : ' hidden'}`}>{first ? <>{LEAD[g]?.label}<br /><span className="muted">{LEAD[g]?.hint}</span></> : '\u00a0'}</span>
             <b>{fmtDate(d.date, { weekday: 'short', day: 'numeric' })}</b>
             <span className="t">{Math.round(d.tmax)}°<span className="muted" style={{ fontWeight: 600 }}> / {Math.round(d.tmin)}°</span></span>
             <span style={{ display: 'block' }}>{d.label}</span>
@@ -70,6 +83,8 @@ export function ForecastRow({ days }: { days: ForecastDay[] }) {
         )
       })}
     </div>
+    {source && <p className="hint">Forecast: {source}{at ? `, fetched ${at} IST` : ''}. A forecast, not a promise; check again nearer the day. Days further ahead change more.</p>}
+    </>
   )
 }
 

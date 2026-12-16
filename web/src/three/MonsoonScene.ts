@@ -7,6 +7,10 @@ export type { Metric, SceneData } from './data'
 
 export type Theme = 'light' | 'dark'
 
+/** What the 3D map has been through on this page; shown with ?debug3d and kept on window.__aagah3d. */
+export const DIAG = { gpu: '', scenes: 0, frames: 0, lost: 0, restored: 0, resizes: 0, slow: 0, buffer: '', log: [] as string[] }
+;(window as unknown as { __aagah3d: typeof DIAG }).__aagah3d = DIAG
+
 // Two looks for the same world. Night: dark ground, columns glow brighter the more often it happens.
 // Day: a white architect's model under a pale monsoon sky, columns get deeper the more often it happens.
 interface Look {
@@ -122,10 +126,14 @@ export class MonsoonScene {
   private tmpC = new THREE.Color()
   private tmpC2 = new THREE.Color()
   private lost = false
+  private onRestored = () => { DIAG.restored += 1; DIAG.log.push(`${new Date().toLocaleTimeString()} context restored`) }
+  private lastFrame = 0
   private maxDpr = 1
   private checked = 0
   private onLost = (e: Event) => {
     e.preventDefault()
+    DIAG.lost += 1
+    DIAG.log.push(`${new Date().toLocaleTimeString()} context lost`)
     console.warn('Aagah: the browser dropped the 3D map\'s graphics context; rebuilding it')
     this.lost = true
     cancelAnimationFrame(this.raf)
@@ -143,7 +151,15 @@ export class MonsoonScene {
     // Retina screens are sharp enough without multisampling, which multiplies GPU memory; a big 2x canvas with
     // 4x multisampling is what gets a context dropped on Macs under memory pressure.
     const dpr = window.devicePixelRatio || 1
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 1.5, powerPreference: 'default' })
+    // preserveDrawingBuffer: if a frame is ever skipped or late, the last picture stays on screen instead of an
+    // empty (white or see-through) canvas.
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 1.5, powerPreference: 'default', preserveDrawingBuffer: true })
+    try {
+      const gl = this.renderer.getContext()
+      const ext = gl.getExtension('WEBGL_debug_renderer_info')
+      DIAG.gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER))
+    } catch { /* not allowed */ }
+    DIAG.scenes += 1
     this.maxDpr = opts.lowPower ? 1 : Math.min(dpr, mobile ? 1.75 : 2)
     this.renderer.setPixelRatio(this.maxDpr)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -208,6 +224,7 @@ export class MonsoonScene {
     canvas.addEventListener('dblclick', this.onDouble)
     document.addEventListener('visibilitychange', this.onVis)
     canvas.addEventListener('webglcontextlost', this.onLost)
+    canvas.addEventListener('webglcontextrestored', this.onRestored)
     this.observer = new IntersectionObserver((e) => { this.visible = e[0]?.isIntersecting ?? true; this.loop() })
     this.observer.observe(canvas)
     this.resize()
@@ -251,6 +268,8 @@ export class MonsoonScene {
     // keep the drawing buffer under about 5 million pixels, whatever the screen
     this.renderer.setPixelRatio(Math.min(this.maxDpr, Math.sqrt(5_000_000 / (w * h))))
     this.renderer.setSize(w, h, false)
+    DIAG.resizes += 1
+    DIAG.buffer = `${this.renderer.domElement.width}×${this.renderer.domElement.height} @${this.renderer.getPixelRatio().toFixed(2)}`
     this.camera.aspect = w / h
     // keep India in frame on tall phone screens
     const aspect = w / h
@@ -264,6 +283,8 @@ export class MonsoonScene {
       if (!this.started) { this.cur.tx = this.homeTx; this.cur.r = this.want.r }
     }
     this.loop()
+    // setSize empties the drawing buffer: draw again now rather than waiting for the next frame
+    if (this.started && !this.lost) this.renderer.render(this.scene, this.camera)
   }
 
   dispose() {
@@ -276,6 +297,7 @@ export class MonsoonScene {
     this.canvas.removeEventListener('dblclick', this.onDouble)
     document.removeEventListener('visibilitychange', this.onVis)
     this.canvas.removeEventListener('webglcontextlost', this.onLost)
+    this.canvas.removeEventListener('webglcontextrestored', this.onRestored)
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh
       if (m.geometry) m.geometry.dispose()
@@ -333,6 +355,13 @@ export class MonsoonScene {
   private frame = () => {
     this.raf = 0
     const raw = this.clock.getDelta()
+    const nowMs = performance.now()
+    if (this.lastFrame && nowMs - this.lastFrame > 250 && this.visible && this.visibleDoc) {
+      DIAG.slow += 1
+      DIAG.log.push(`${new Date().toLocaleTimeString()} frame gap ${Math.round(nowMs - this.lastFrame)} ms`)
+    }
+    this.lastFrame = nowMs
+    DIAG.frames += 1
     const dt = Number.isFinite(raw) ? Math.min(0.05, raw) : 0.016
     if (this.lost || !this.visible || !this.visibleDoc) return
     let animating = false
