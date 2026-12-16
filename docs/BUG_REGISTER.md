@@ -21,16 +21,22 @@ Severity: **Blocker** (safety and trust), Major, Minor. Found on 16 December 202
 | B13 | SOS said "Emailed" when the mail server had only accepted the message; 112 button implied Aagah calls | Major | `7475ef0` |
 | B14 | Refresh replaced the itinerary without asking | Major | `7475ef0` |
 | B15 | "Severe" tag unreadable in the dark theme (white on light pink) | Minor | `8a35c5a` |
+| B16 | Place pages 120–190 px wider than phone screens (forecast groups); month grid overflowed at 320 px; admin tables overflowed | Major | `7970f20` |
+| B17 | Tap targets under 40 px: map zoom (29), week slider (28), measure switch (32) | Minor | `7970f20` |
+| B18 | SOS bottom bar: pale pink text on white | Major | `7970f20` |
+| B19 | Police points named with mapper notes ("No entry for foreigners…") | Major | `7970f20` (286 renamed "Police post") |
+| B20 | Misspelt and old names found nothing (manaly, kulu, Bombay, Banglore) | Major | `52d1b59` |
+| B21 | States not searchable | Minor | `52d1b59` |
+| B22 | No general rate limit, no sign-out everywhere, no CSP, no retention | Major | `0fdb0e0` |
+| B23 | Photo licence fetch failed with 414 on Indian-script file names | Minor | `53808f9` |
+| B24 | Warning box said "could not reach" while the first fetch was still loading | Minor | `a278688` |
 
 ## Open
 
 | ID | Bug or gap | Severity | Notes |
 |---|---|---|---|
-| B-OPEN-1 | Misspelled searches find nothing ("manaly") | Major | Fuzzy index at data build |
 | B-OPEN-2 | Most page text not translated to Hindi | Major | Strings into `strings.ts` |
-| B-OPEN-3 | No general API rate limit; no "sign out everywhere" | Major | Security hardening |
-| B-OPEN-4 | Help points lack phone numbers, hours and a verification date | Major | Data and verification workflow |
+| B-OPEN-4 | Help points: OpenStreetMap has addresses for most hospitals but almost no phone numbers | Major | Phone and hours come from Google Places on tap once `GOOGLE_MAPS_API_KEY` is set; addresses can be wrong (a Delhi hospital with a Ghaziabad address seen); labelled unverified |
 | B-OPEN-5 | Public OSRM often returns a single route, so "lower-risk alternative" rarely appears | Minor | Self-hosted OSRM with alternatives |
-| B-OPEN-6 | Commons rate-limits shared IPs; card photos missing until the licence file is shipped | Minor | Run `data/build/fetch_image_licences.py` to completion and ship the file |
 | B-OPEN-7 | Warning polygons can be coarse: a UP SDMA fog warning matched a Haryana point near the state border | Minor | Official polygon as issued; the finding shows the issuer's area text. Review with NDMA |
 | B-OPEN-8 | Background jobs run inside the web process; running two instances doubles the jobs | Major (at scale) | Separate worker before scaling out (dedup keys already stop duplicate emails) |

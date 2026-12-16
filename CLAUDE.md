@@ -35,7 +35,7 @@ Owner: pg1575. Users are Indian travellers; the UI is English and Hindi.
 cd web && npm ci && npm run build          # the API serves web/dist
 cd api && python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 cd api && uvicorn aagah_api.main:app --port 8000      # http://localhost:8000
-cd api && pytest -q                         # 52 tests; live services replaced by fixtures in api/tests/fixtures
+cd api && pytest -q                         # 81 tests; live services replaced by fixtures in api/tests/fixtures
 node web/e2e/smoke.mjs http://localhost:8000   # browser smoke + SOS checks (needs Playwright; server with AAGAH_DEV=1)
 python -m stub_server.instamart_stub        # from repo root, for the trip kit (http://127.0.0.1:8765)
 cd web && npm run dev                       # http://localhost:5173, proxies /api to :8000

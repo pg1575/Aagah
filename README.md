@@ -46,7 +46,7 @@ python -m stub_server.instamart_stub      # from the repo root, serves http://12
 
 Open http://localhost:8000. Without SMTP settings, sign-in links appear on screen in development mode.
 
-Tests: `cd api && pytest -q` (52 tests; live services are replaced by recorded responses in `api/tests/fixtures`),
+Tests: `cd api && pytest -q` (81 tests; live services are replaced by recorded responses in `api/tests/fixtures`),
 and `node web/e2e/smoke.mjs http://localhost:8000` for browser and SOS checks. Documentation is in `docs/`
 (start with `docs/PROJECT_AUDIT.md` and `docs/FINAL_REPORT.md`).
 

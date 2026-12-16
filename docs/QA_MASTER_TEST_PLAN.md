@@ -2,7 +2,7 @@
 
 **Levels**
 
-- **Unit/API:** pytest, `api/tests`, 52 tests; live services are replaced by recorded or clearly labelled fixtures.
+- **Unit/API:** pytest, `api/tests`, 81 tests; live services are replaced by recorded or clearly labelled fixtures.
 - **Browser:** Playwright scripts run in this session against live public data; not yet in the repository (see the regression plan).
 - **Device:** manual, on real phones; not done yet.
 
