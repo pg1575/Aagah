@@ -268,6 +268,16 @@ def logout(request: Request):
     return resp
 
 
+@router.post('/auth/logout-all')
+def logout_all(user: User = Depends(require_user)):
+    """Sign out of every device: deletes all of this account's sessions, including this one."""
+    with session() as s:
+        n = s.execute(delete(SessionRow).where(SessionRow.user_id == user.id)).rowcount
+    resp = JSONResponse({'ok': True, 'sessions_ended': n})
+    resp.delete_cookie(COOKIE, path='/')
+    return resp
+
+
 def prune_sessions() -> None:
     with session() as s:
         s.execute(delete(SessionRow).where(SessionRow.expires < now()))

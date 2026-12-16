@@ -178,6 +178,10 @@ export default function Account() {
 
       <section className="section">
         <div className="actions"><button className="btn" onClick={async () => { await signOut(); nav('/') }}>{t('sign_out')}</button>
+          <button className="btn" onClick={async () => {
+            if (!window.confirm(t('sign_out_all_confirm'))) return
+            await api('/api/auth/logout-all', { method: 'POST' }).catch(() => undefined); await signOut(); nav('/')
+          }}>{t('sign_out_all')}</button>
           <button className="linkbtn" onClick={deleteAccount}>{t('delete_account')}</button></div>
       </section>
     </Page>

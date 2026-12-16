@@ -32,7 +32,7 @@ def _free_port() -> int:
 STUB_PORT = _free_port()
 os.environ['INSTAMART_MCP_URL'] = f'http://127.0.0.1:{STUB_PORT}/im'
 
-from aagah_api import live, mailer, planner  # noqa: E402
+from aagah_api import live, mailer, planner, security  # noqa: E402
 from aagah_api.main import app  # noqa: E402
 
 
@@ -104,6 +104,7 @@ def recorded_live(monkeypatch):
     live.STORE.alerts.clear()
     live.STORE.updated = time.time()
     mailer.OUTBOX.clear()
+    security._hits.clear()            # each test starts with fresh request limits
     yield
 
 

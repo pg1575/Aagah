@@ -162,3 +162,49 @@ def test_operations_page_is_for_staff_only(signed_in, client, monkeypatch):
     assert signed_in.post('/api/admin/refresh-warnings').status_code == 200
     monkeypatch.setattr(settings, 'admin_emails', f'{me}:super_admin')
     assert signed_in.get('/api/admin/status').json()['audit'][0]['action'] == 'refresh_warnings'
+
+
+def test_sign_out_everywhere(client):
+    import time as _t
+    from fastapi.testclient import TestClient
+    from aagah_api.main import app
+    import datetime as _dt
+    from aagah_api.db import SessionRow, get_or_create_user, session as _s
+    email = f'multi{_t.time_ns()}@example.com'
+    devices = []
+    with _s() as s:
+        uid = get_or_create_user(s, email).id
+    for _ in range(2):                                   # two phones signed in to the same account
+        with _s() as s:
+            row = SessionRow(user_id=uid, expires=_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(days=1))
+            s.add(row)
+            s.flush()
+            sid = row.id
+        c = TestClient(app, base_url='http://localhost:8000', cookies={'aagah_session': sid})
+        assert c.get('/api/me').json()['user']['email'] == email
+        devices.append(c)
+    assert devices[0].post('/api/auth/logout-all').json()['sessions_ended'] == 2
+    assert devices[1].get('/api/me').json()['user'] is None          # the other phone is signed out too
+
+
+def test_rate_limit_and_security_headers(client, monkeypatch):
+    from aagah_api import security
+    monkeypatch.setattr(security, 'RULES', [('/api/health', None, 0, 0), ('/api/', None, 3, 60)])
+    security._hits.clear()
+    codes = [client.get('/api/states').status_code for _ in range(4)]
+    assert codes == [200, 200, 200, 429]
+    assert client.get('/api/health').status_code == 200              # health checks are never limited
+    security._hits.clear()
+    r = client.get('/api/states')
+    assert r.headers['x-frame-options'] == 'DENY' and r.headers['x-content-type-options'] == 'nosniff'
+    assert "frame-ancestors 'none'" in security.csp() and "default-src 'self'" in security.csp()
+
+
+def test_retention_removes_old_rows():
+    import datetime as _dt
+    from aagah_api import security
+    from aagah_api.db import Notification, session as _s
+    with _s() as s:
+        s.add(Notification(channel='email', purpose='x', target='a…@b', dedup_key=f'old{time.time_ns()}', status='accepted',
+                           updated=_dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(days=100)))
+    assert security.retention()['notifications'] >= 1
