@@ -34,6 +34,7 @@ class User(Base):
     name: Mapped[str | None] = mapped_column(String(200))
     google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)
     language: Mapped[str] = mapped_column(String(8), default='en')
+    prefs: Mapped[dict | None] = mapped_column(JSON)      # notification preferences (see auth.DEFAULT_PREFS)
     created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
     trips: Mapped[list['Trip']] = relationship(back_populates='user', cascade='all, delete-orphan')
     contacts: Mapped[list['Contact']] = relationship(back_populates='user', cascade='all, delete-orphan')
@@ -229,7 +230,7 @@ def _migrate() -> None:
 
 
 # columns added after the first release: (table, column, SQL type). New nullable columns only.
-_ADDED = [('trips', 'share_expires', 'TIMESTAMP'), ('trips', 'plan_history', 'JSON'),
+_ADDED = [('users', 'prefs', 'JSON'), ('trips', 'share_expires', 'TIMESTAMP'), ('trips', 'plan_history', 'JSON'),
           ('checkins', 'grace_minutes', 'INTEGER'), ('checkins', 'reminded', 'TIMESTAMP'),
           ('checkins', 'escalated', 'TIMESTAMP')]
 

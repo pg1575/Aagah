@@ -180,3 +180,31 @@ def test_refresh_proposes_itinerary_changes_and_keeps_versions(signed_in):
     done = c.post(f"/api/trips/{trip['id']}/proposal/accept").json()
     assert done['proposal'] is None and any(d['stops'] for d in done['plan']['days']) and done['versions'] == 2
     assert c.post(f"/api/trips/{trip['id']}/proposal/accept").status_code == 409
+
+
+def test_notification_prefs_and_quiet_hours(signed_in, monkeypatch):
+    from aagah_api import auth
+    c = signed_in
+    p = c.get('/api/me/prefs').json()
+    assert p['trip_warnings'] and p['checkin_reminders'] and not p['quiet']
+    p = c.patch('/api/me/prefs', json={'quiet': True, 'quiet_start': 22, 'quiet_end': 7}).json()
+    ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
+    assert auth.in_quiet_hours(p, dt.datetime(2026, 12, 16, 23, 30, tzinfo=ist))
+    assert auth.in_quiet_hours(p, dt.datetime(2026, 12, 17, 6, 59, tzinfo=ist))
+    assert not auth.in_quiet_hours(p, dt.datetime(2026, 12, 17, 7, 0, tzinfo=ist))
+    assert c.patch('/api/me/prefs', json={'quiet_start': 25}).status_code == 422
+
+
+def test_queued_offline_check_in_keeps_its_time(signed_in):
+    c = signed_in
+    c.post('/api/contacts', json={'name': 'Asha', 'email': 'asha3@example.com'})
+    ci = c.post('/api/checkins', json={'hours': 2}).json()
+    with session() as s:                                   # started an hour ago
+        s.get(CheckIn, ci['id']).created = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)
+    pressed = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=5)).isoformat()
+    done = c.post(f"/api/checkins/{ci['id']}/done", json={'at': pressed}).json()
+    assert done['status'] == 'done' and done['closed'][:16] == pressed[:16]
+    assert c.post(f"/api/checkins/{ci['id']}/done").json()['status'] == 'done'     # sending twice is harmless
+    ci2 = c.post('/api/checkins', json={'hours': 2}).json()                       # a time before the check-in began
+    late = c.post(f"/api/checkins/{ci2['id']}/done", json={'at': pressed}).json()  # is not believed
+    assert late['closed'][:16] != pressed[:16]

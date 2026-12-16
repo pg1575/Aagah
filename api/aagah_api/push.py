@@ -130,8 +130,10 @@ async def match_alerts() -> int:
     pending: list[tuple[int, int, dict]] = []
     with session() as s:
         trips = s.scalars(select(Trip).where(Trip.end >= today, Trip.start <= today + dt.timedelta(days=10))).all()
+        from .auth import in_quiet_hours, prefs_of
         ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
         for t in trips:
+            p = prefs_of(s.get(User, t.user_id))
             t0 = dt.datetime.combine(t.start, dt.time(0), tzinfo=ist)
             t1 = dt.datetime.combine(t.end, dt.time(23, 59), tzinfo=ist)
             hits = {}
@@ -141,6 +143,11 @@ async def match_alerts() -> int:
                         hits[a.id] = a
             on_route = {a.id for lat, lon in _trip_points(t)[1:] for a in live.STORE.at(lat, lon)}
             for a in live.collapse(list(hits.values())):
+                urgent = a.severity in ('Severe', 'Extreme')
+                if not p['trip_warnings'] and not urgent:
+                    continue                        # turned off (Severe and Extreme still come through)
+                if in_quiet_hours(p) and not urgent:
+                    continue                        # held back: matched again after quiet hours if still in force
                 if record_alert(s, t, a):
                     where = 'part of your planned route' if a.id in on_route and not a.covers(t.lat, t.lon) \
                         else 'your destination'

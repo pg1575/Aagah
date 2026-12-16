@@ -39,8 +39,13 @@ def main() -> None:
     with httpx.Client(headers={'User-Agent': UA}, timeout=30) as http:
         i = 0
         while i < len(todo):
-            chunk = todo[i:i + 40]
-            r = http.get(API, params={'action': 'query', 'format': 'json', 'prop': 'imageinfo', 'maxlag': 5,
+            chunk, size = [], 0                     # 40 files, but keep the request small for long non-Latin names
+            for f in todo[i:i + 40]:
+                size += len(f.encode()) * 3 + 10
+                if chunk and size > 6000:
+                    break
+                chunk.append(f)
+            r = http.post(API, data={'action': 'query', 'format': 'json', 'prop': 'imageinfo', 'maxlag': 5,
                                       'iiprop': 'url|extmetadata|size|mime', 'iiurlwidth': CARD_W,
                                       'titles': '|'.join(f'File:{f}' for f in chunk)})
             if r.status_code == 429 or r.status_code >= 500 or 'maxlag' in r.text[:200]:

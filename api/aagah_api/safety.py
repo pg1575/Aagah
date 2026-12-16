@@ -112,8 +112,12 @@ def start_checkin(body: CheckInIn, user: User = Depends(require_user)):
         return checkin_json(c)
 
 
+class DoneIn(BaseModel):
+    at: dt.datetime | None = None      # when "I'm OK" was pressed, if it was queued offline
+
+
 @router.post('/checkins/{cid}/done')
-async def finish_checkin(cid: int, user: User = Depends(require_user)):
+async def finish_checkin(cid: int, body: DoneIn | None = None, user: User = Depends(require_user)):
     with session() as s:
         c = s.get(CheckIn, cid)
         if c is None or c.user_id != user.id:
@@ -121,7 +125,12 @@ async def finish_checkin(cid: int, user: User = Depends(require_user)):
         if c.status in ('done', 'cancelled'):
             return checkin_json(c)
         was_alerted = c.status == 'alerted'
-        c.status, c.closed = 'done', now()
+        pressed = now()
+        if body and body.at:                 # queued offline: keep the real time, within sensible bounds
+            at = _aware(body.at)
+            if _aware(c.created) <= at <= pressed:
+                pressed = at
+        c.status, c.closed = 'done', pressed
         out = checkin_json(c)
         contacts = [x.email for x in s.scalars(select(Contact).where(Contact.user_id == user.id)) if x.email]
         name = display_name(user)
@@ -246,8 +255,12 @@ async def check_overdue() -> int:
                 for e in [x.email for x in s.scalars(select(Contact).where(Contact.user_id == c.user_id)) if x.email]:
                     jobs.append(('email', c.id, c.user_id, (e, f'{name} has not checked in', text)))
     n = 0
+    from .auth import prefs_of
     for kind, cid, uid, extra in jobs:
         if kind == 'remind':
+            with session() as s2:
+                if not prefs_of(s2.get(User, uid))['checkin_reminders']:
+                    continue
             await notify_user(uid, {'title': 'Time to check in', 'body': 'Open Aagah and tap “I am OK”. If you do not, '
                                     'your emergency contacts will be told you missed your check-in.',
                                     'url': '/trips'}, 'checkin_reminder', f'checkin_reminder:{cid}')

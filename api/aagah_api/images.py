@@ -83,8 +83,17 @@ async def _fetch(files: list[str]) -> dict[str, dict | None]:
     out: dict[str, dict | None] = {}
     if time.time() < _cool_until:
         return out
-    for i in range(0, len(files), 40):
-        chunk = files[i:i + 40]
+    chunks, cur, size = [], [], 0          # keep each GET under ~6 KB: names in Indian scripts encode long
+    for f in files:
+        n = len(f.encode()) * 3 + 10
+        if cur and (len(cur) >= 40 or size + n > 6000):
+            chunks.append(cur)
+            cur, size = [], 0
+        cur.append(f)
+        size += n
+    if cur:
+        chunks.append(cur)
+    for chunk in chunks:
         try:
             r = await live._get('commons', API, {
                 'action': 'query', 'format': 'json', 'prop': 'imageinfo', 'iiprop': 'url|extmetadata|size|mime',
