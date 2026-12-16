@@ -43,12 +43,12 @@ export default function Admin() {
       {msg && <p className="alert-box ok" role="status">{msg}</p>}
 
       <section className="section"><h2>Data sources</h2>
-        <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '.5rem' }}><thead><tr>{['Source', 'Status', 'Last worked', 'Last failed', 'Calls / errors', 'Last error'].map((h) => <th key={h} style={{ textAlign: 'left', ...td }}>{h}</th>)}</tr></thead>
+        <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '.5rem' }}><thead><tr>{['Source', 'Status', 'Last worked', 'Last failed', 'Calls / errors', 'Last error'].map((h) => <th key={h} style={{ textAlign: 'left', ...td }}>{h}</th>)}</tr></thead>
           <tbody>{d.sources.map((s) => (
             <tr key={s.key}><td style={td}><b>{s.name}</b><br /><span className="small muted">{s.data}</span></td>
               <td style={td}><span className={`sev ${s.status === 'ok' ? 'low' : s.status === 'down' ? 'high' : s.status === 'degraded' ? 'moderate' : 'info'}`}>{STATUS_TEXT[s.status] ?? s.status}</span></td>
               <td style={td}>{s.last_ok ? fmtDateTime(s.last_ok) : '—'}</td><td style={td}>{s.last_error ? fmtDateTime(s.last_error) : '—'}</td>
-              <td style={td}>{s.calls} / {s.errors_total}</td><td style={td} className="small">{s.error || '—'}</td></tr>))}</tbody></table>
+              <td style={td}>{s.calls} / {s.errors_total}</td><td style={td} className="small">{s.error || '—'}</td></tr>))}</tbody></table></div>
       </section>
 
       <section className="section"><h2>Official warnings</h2>
@@ -66,7 +66,7 @@ export default function Admin() {
       <section className="section"><h2>Notifications, last 24 hours</h2>
         <p className="muted small">“Accepted” means the mail or push service took the message, not that anyone read it.</p>
         {d.notifications_24h.length ? <ul className="small">{d.notifications_24h.map((n) => <li key={n.purpose + n.status}>{n.purpose.replace(/_/g, ' ')}: {n.count} {n.status.replace('_', ' ')}</li>)}</ul> : <p className="muted">None.</p>}
-        {d.recent_failures.length > 0 && <><h3>Recent failures</h3><ul className="small">{d.recent_failures.map((f, i) => <li key={i}>{fmtDateTime(f.when)} · {f.channel} {f.purpose} to {f.target} · {f.attempts} tries · {f.detail}</li>)}</ul></>}
+        {d.recent_failures.length > 0 && <><h3>Recent failures</h3><ul className="small" style={{ overflowWrap: 'anywhere' }}>{d.recent_failures.map((f, i) => <li key={i}>{fmtDateTime(f.when)} · {f.channel} {f.purpose} to {f.target} · {f.attempts} tries · {f.detail}</li>)}</ul></>}
       </section>
 
       <section className="section"><h2>Trips and check-ins</h2>

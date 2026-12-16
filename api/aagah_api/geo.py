@@ -197,10 +197,15 @@ HELP_MIX = {'hospital': 3, 'police': 2, 'clinic': 2, 'pharmacy': 2, 'fire': 1, '
 
 
 def help_mix(lat: float, lon: float, radius_km: float = 80, mix: dict[str, int] | None = None) -> list[dict]:
-    """The nearest few of each kind of help, so a list is not all clinics in a city."""
+    """The nearest few of each kind of help, so a list is not all clinics in a city. Medical, police and fire come
+    from the facilities file (with address and hours) when it is installed; rail and airports from GeoNames."""
+    from . import facilities
     out: list[dict] = []
     for kind, n in (mix or HELP_MIX).items():
-        out += help_near(lat, lon, [kind], limit=n, radius_km=radius_km if kind not in ('airport', 'rail') else 200)
+        r = radius_km if kind not in ('airport', 'rail') else 200
+        found = facilities.near(lat, lon, [kind], limit=n, radius_km=r) if (
+            facilities.available() and kind in facilities.KIND_LABEL) else []
+        out += found or help_near(lat, lon, [kind], limit=n, radius_km=r)
     out.sort(key=lambda r: r['distance_km'])
     return out
 

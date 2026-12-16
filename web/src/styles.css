@@ -470,3 +470,23 @@ html[data-lite='1'] *, html[data-lite='1'] *::before, html[data-lite='1'] *::aft
 .place-wrap { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
 .place-wrap .photo { aspect-ratio: 16 / 10; }
 .place-wrap .place { border: 0; border-radius: 0; flex: 1; }
+
+/* small screens and touch (found by device-emulation tests) */
+.forecast-groups, .fgroup { min-width: 0; max-width: 100%; }
+.fgroup { overflow: hidden; }
+.months > .month { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 360px) { .months { grid-template-columns: repeat(4, 1fr); } }
+.table-wrap { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+.table-wrap table { min-width: 640px; }
+.metric-seg button { min-height: 40px; }
+.weekrange input[type=range] { height: 40px; }
+@media (pointer: coarse) {
+  .maplibregl-ctrl-group button { width: 40px !important; height: 40px !important; }
+}
+/* SOS page: its light link colour is for the dark page, not for the bottom bar (white in light theme) */
+.sos-page .bottomnav a { color: var(--muted); }
+.sos-page .bottomnav a.sos, .sos-page .bottomnav a[aria-current=page] { color: var(--red-ink); }
+.facility { align-items: flex-start; }
+.facility-actions { display: grid; gap: .35rem; justify-items: end; text-align: right; flex: none; }
+.facility .live { margin-top: .4rem; display: grid; gap: .3rem; justify-items: start; }
+.facility .live ul { margin: .2rem 0 0; padding-left: 1rem; }

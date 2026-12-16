@@ -3,8 +3,9 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Alert, Finding, ForecastDay, ImageMeta, MonthRow, Place, RiskSummary, Severity, Weeks, HelpPoint } from '../lib/api'
 import { useImages } from '../lib/images'
+import { Facility } from './Facility'
 import { useApp } from '../lib/app'
-import { MONTHS, fmtDate, fmtDateTime, KIND_LABEL, HELP_LABEL, weekIndex, weekLabel } from '../lib/format'
+import { MONTHS, fmtDate, fmtDateTime, KIND_LABEL, weekIndex, weekLabel } from '../lib/format'
 
 const EDGES: Record<string, number[]> = { rainy: [5, 20, 35, 50, 70], heavy: [3, 10, 20, 35, 50], hot: [5, 25, 50, 75, 90], cold: [5, 25, 50, 75, 90] }
 const ROWS: { key: keyof Weeks; label: string; unit: string }[] = [
@@ -239,17 +240,9 @@ export function HelpList({ help, here }: { help: HelpPoint[]; here?: { lat: numb
         </div>
       )}
       {help.length > 0 ? (
-        <ul className="list">
-          {help.map((h) => (
-            <li key={h.id}>
-              <div className="grow"><span className="k">{h.name}</span><br /><span className="small muted">{HELP_LABEL[h.kind] ?? h.kind}, {h.district}</span></div>
-              <a className="tnum small" href={`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lon}`} target="_blank" rel="noreferrer"
-                aria-label={`Directions to ${h.name}, ${h.distance_km} km`}>{h.distance_km} km</a>
-            </li>
-          ))}
-        </ul>
+        <ul className="list">{help.map((h) => <Facility key={h.id} h={h} />)}</ul>
       ) : <p className="muted">No hospitals or stations in our data near here; use the map links above.</p>}
-      <p className="hint" style={{ marginTop: '.5rem' }}>Tap a distance for directions. Places from © OpenStreetMap contributors, Wikidata and GeoNames; call before you go.</p>
+      <p className="hint" style={{ marginTop: '.5rem' }}>From © OpenStreetMap contributors, Wikidata and GeoNames: community data, not checked by Aagah. A place may have closed or may not offer emergency care; call before you go.</p>
     </>
   )
 }

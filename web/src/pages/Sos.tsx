@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, type Contact, type HelpPoint } from '../lib/api'
 import { useApp } from '../lib/app'
-import { HELP_LABEL } from '../lib/format'
 import { BottomNav, TopBar } from '../components/Layout'
 import { IconPhone, IconPin } from '../components/icons'
+import { Facility } from '../components/Facility'
 
 const NUMBERS = [
   ['112', 'All emergencies (police, fire, ambulance)'], ['108', 'Ambulance (most states)'], ['100', 'Police'], ['101', 'Fire'],
@@ -134,9 +134,7 @@ export default function Sos() {
           )}
           {help && help.length > 0 && <p className="small muted">From OpenStreetMap and Wikidata, not checked by Aagah: a place may be closed or not offer emergency care. Call ahead if you can.</p>}
           {help && help.length > 0 && (
-            <ul className="list">{help.map((h) => (
-              <li key={h.id}><div className="grow"><span className="k">{h.name}</span><br /><span className="small muted">{HELP_LABEL[h.kind]}, {h.distance_km} km</span></div>
-                <a className="small" href={`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lon}`} target="_blank" rel="noreferrer">Directions</a></li>))}</ul>
+            <ul className="list">{help.map((h) => <Facility key={h.id} h={h} dark />)}</ul>
           )}
         </section>
 

@@ -54,4 +54,5 @@ export const KIND_LABEL: Record<string, string> = {
 
 export const HELP_LABEL: Record<string, string> = {
   hospital: 'Hospital', clinic: 'Clinic', pharmacy: 'Pharmacy', police: 'Police', fire: 'Fire station', rail: 'Railway station', airport: 'Airport', bus: 'Bus station',
+  fuel: 'Fuel', toilets: 'Toilets', charging: 'EV charging',
 }

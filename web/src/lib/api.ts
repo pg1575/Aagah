@@ -42,7 +42,14 @@ export interface Place {
   sitelinks: number; heritage?: string; image?: string | null; state: string; district: string; cell: number
   elevation?: number | null; score: number; distance_km?: number; comfort?: number; best_months?: string[]
 }
-export interface HelpPoint { id: number; kind: string; name: string; lat: number; lon: number; district: string; state: string; distance_km: number }
+export interface HelpPoint {
+  id: number; kind: string; name: string; lat: number; lon: number; district?: string; state?: string; distance_km: number
+  name_hi?: string; address?: string; hours?: string; operator?: string; speciality?: string; osm_url?: string; source?: string; verified?: boolean
+}
+export interface FacilityLive {
+  available: boolean; found?: boolean; name?: string; phone?: string | null; phone_intl?: string | null; address?: string
+  open_now?: boolean | null; hours?: string[] | null; status?: string; maps_url: string; source?: string; checked?: string; note?: string
+}
 export interface DestinationData {
   spot: Spot; offices: string[]; climate: Weeks; week_labels: string[]; months: MonthRow[]; best_months: string[]
   places: Place[]; help: HelpPoint[]; place?: Place
@@ -73,7 +80,7 @@ export interface Waypoint {
   elevation: number | null; hill: boolean
   weather: { kind: 'forecast' | 'typical'; label?: string | null; temp_c?: number | null; rain_mm_h?: number | null; visibility_m?: number | null
     gust_kmh?: number | null; rainy_pct?: number; heavy_pct?: number; source: string; fetched?: string } | null
-  hospital: HelpPoint | null
+  hospital: HelpPoint | null; fuel?: HelpPoint | null
 }
 export interface JourneyRoute {
   index: number; distance_km: number; drive_h: number; total_h: number; arrive: string; hill_km: number; coordinates: number[][]

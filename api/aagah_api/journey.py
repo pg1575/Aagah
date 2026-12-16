@@ -289,11 +289,16 @@ async def _analyse_route(r: dict, idx: int, origin, dest, depart, vulnerable: bo
             seen_alerts[a.id] = a.public()
             findings.append(risk.official_warning_finding(a.public(), valid_when_there=valid, where=where, when=when,
                                                           segment=n))
-        help_pts = geo.help_near(lat, lon, ['hospital'], limit=1, radius_km=40)
+        from . import facilities
+        if facilities.available():
+            help_pts = facilities.near(lat, lon, ['hospital'], limit=1, radius_km=40)
+            fuel = facilities.near(lat, lon, ['fuel'], limit=1, radius_km=25)
+        else:
+            help_pts, fuel = geo.help_near(lat, lon, ['hospital'], limit=1, radius_km=40), []
         waypoints.append({'n': n, 'name': name, 'district': spot.district, 'state': spot.state, 'pin': spot.pin,
                           'lat': round(lat, 5), 'lon': round(lon, 5), 'km': round(k), 'eta': when,
                           'elevation': elev[i], 'hill': hills[i], 'weather': weather,
-                          'hospital': help_pts[0] if help_pts else None})
+                          'hospital': help_pts[0] if help_pts else None, 'fuel': fuel[0] if fuel else None})
 
     if drive_h > LONG_DRIVE_H:
         findings.append(Finding(

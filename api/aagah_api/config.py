@@ -64,6 +64,9 @@ class Settings:
     android_package: str = field(default_factory=lambda: os.environ.get('ANDROID_PACKAGE', 'in.aagah.app'))
     android_cert_sha256: str = field(default_factory=lambda: os.environ.get('ANDROID_CERT_SHA256', ''))
 
+    # Google Maps Platform key, for phone numbers and opening hours of a facility when a traveller taps (Places API
+    # New, Text Search). Server-side only; restrict it to the Places API and your server's IP.
+    google_maps_api_key: str = field(default_factory=lambda: os.environ.get('GOOGLE_MAPS_API_KEY', ''))
     # Operations page: comma-separated email:role pairs, e.g. "ops@example.com:super_admin,a@example.com:auditor".
     # Roles: super_admin, tech_ops, alert_ops, data_ops, support, moderator, auditor.
     admin_emails: str = field(default_factory=lambda: os.environ.get('AAGAH_ADMIN_EMAILS', ''))

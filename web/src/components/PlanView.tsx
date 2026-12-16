@@ -116,8 +116,10 @@ function Timeline({ r }: { r: JourneyRoute }) {
                     {wx.rain_mm_h ? `, ${wx.rain_mm_h} mm rain an hour` : ''}{wx.visibility_m != null && wx.visibility_m < 5000 ? `, visibility about ${wx.visibility_m} m` : ''}.</p>
                 : <p className="wx muted">Beyond the forecast: typically rain on {wx.rainy_pct}% of days this week; heavy rain in {wx.heavy_pct}% of years (record, not a forecast).</p>)}
               {fs.length > 0 && <FindingsList findings={fs} />}
-              {w.hospital && <p className="small muted">Nearest hospital in our data: {w.hospital.name}, {w.hospital.distance_km} km.{' '}
+              {w.hospital && <p className="small muted">Nearest hospital on the map: {w.hospital.name}, {w.hospital.distance_km} km.{' '}
                 <a href={`https://www.google.com/maps/dir/?api=1&destination=${w.hospital.lat},${w.hospital.lon}`} target="_blank" rel="noreferrer">Directions</a></p>}
+              {w.fuel && <p className="small muted">Nearest fuel on the map: {w.fuel.name}, {w.fuel.distance_km} km.{' '}
+                <a href={`https://www.google.com/maps/dir/?api=1&destination=${w.fuel.lat},${w.fuel.lon}`} target="_blank" rel="noreferrer">Directions</a></p>}
             </div>
           </li>
         )
@@ -181,7 +183,7 @@ export function RouteView({ plan }: { plan: Plan }) {
         ...cur.waypoints.slice(0, -1).map((w) => ({ lat: w.lat, lon: w.lon, label: `${hhmm(w.eta)}: ${w.name}`, kind: 'stop' as const })),
       ]} /></div>
       <p className="hint">{j.road_status.note} Checked {fmtDateTime(j.generated)}. All times are India time (IST).
-        Sources: {j.sources.join('; ')}. Arrival times are estimates: OSRM driving time × 1.25 for Indian roads, slower on hill roads, with a 20-minute break every 2½ hours.</p>
+        Sources: {j.sources.join('; ')}. Hospitals and fuel are OpenStreetMap points, not checked by Aagah. Arrival times are estimates: OSRM driving time × 1.25 for Indian roads, slower on hill roads, with a 20-minute break every 2½ hours.</p>
     </>
   )
 }
