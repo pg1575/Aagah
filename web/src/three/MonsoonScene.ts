@@ -65,6 +65,8 @@ export interface SceneOptions {
   theme?: Theme
   /** the browser dropped the WebGL context (GPU reset, sleep, too many contexts); the owner makes a new scene */
   onLost?: () => void
+  /** after a dropped context: draw at 1x to ask less of the GPU */
+  lowPower?: boolean
 }
 
 export class MonsoonScene {
@@ -120,8 +122,11 @@ export class MonsoonScene {
   private tmpC = new THREE.Color()
   private tmpC2 = new THREE.Color()
   private lost = false
+  private maxDpr = 1
+  private checked = 0
   private onLost = (e: Event) => {
     e.preventDefault()
+    console.warn('Aagah: the browser dropped the 3D map\'s graphics context; rebuilding it')
     this.lost = true
     cancelAnimationFrame(this.raf)
     this.raf = 0
@@ -135,8 +140,12 @@ export class MonsoonScene {
     this.data = data
     this.opts = opts
     const mobile = Math.min(window.innerWidth, window.innerHeight) < 700
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.75 : 2))
+    // Retina screens are sharp enough without multisampling, which multiplies GPU memory; a big 2x canvas with
+    // 4x multisampling is what gets a context dropped on Macs under memory pressure.
+    const dpr = window.devicePixelRatio || 1
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 1.5, powerPreference: 'default' })
+    this.maxDpr = opts.lowPower ? 1 : Math.min(dpr, mobile ? 1.75 : 2)
+    this.renderer.setPixelRatio(this.maxDpr)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.mix = this.mixTarget = opts.theme === 'light' ? 1 : 0
@@ -239,6 +248,8 @@ export class MonsoonScene {
 
   resize() {
     const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1
+    // keep the drawing buffer under about 5 million pixels, whatever the screen
+    this.renderer.setPixelRatio(Math.min(this.maxDpr, Math.sqrt(5_000_000 / (w * h))))
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     // keep India in frame on tall phone screens
@@ -361,6 +372,11 @@ export class MonsoonScene {
       animating = animating || !this.opts.reducedMotion
     }
     if (this.hoverDirty) { this.hoverDirty = false; this.pick() }
+    // a context can be lost without the event reaching us (seen after sleep); check now and then
+    if (t - this.checked > 2) {
+      this.checked = t
+      if (this.renderer.getContext().isContextLost()) { this.onLost(new Event('webglcontextlost')); return }
+    }
     this.renderer.render(this.scene, this.camera)
     if (animating || sway !== 0) this.loop()
   }

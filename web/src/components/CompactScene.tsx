@@ -22,7 +22,7 @@ export function CompactScene({ cell, week, label, metric = 'rainy' }: { cell: nu
       if (gone || !ref.current) return
       try {
         scene = new MonsoonScene(ref.current, d, { reducedMotion: reduced, compact: true, theme,
-          onLost: () => setRebuild((n) => n + 1) })
+          onLost: () => setRebuild((n) => n + 1), lowPower: rebuild > 0 })
       } catch { setFailed(true); return }
       sceneRef.current = scene
       scene.setMetric(metric)

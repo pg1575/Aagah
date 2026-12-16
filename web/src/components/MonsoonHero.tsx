@@ -99,6 +99,7 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
           onWeek: (w) => setWeek(Math.floor(w)),
           onPick: (cell) => pickCell(cell),
           onLost: () => setRebuild((n) => n + 1),
+          lowPower: rebuild > 0,
         })
       } catch {
         setFailed(true)
