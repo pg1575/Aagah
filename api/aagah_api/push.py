@@ -90,18 +90,27 @@ def _send(sub: PushSub, payload: dict) -> bool:
         return False
 
 
-async def notify_user(user_id: int, payload: dict) -> int:
+async def notify_user(user_id: int, payload: dict, purpose: str = 'other') -> int:
+    """Push to each of the person's devices. Returns how many the push service accepted. 'Accepted' is not
+    'delivered': the phone may be off; the push service keeps it for up to 6 hours."""
+    from . import notify
     with session() as s:
         subs = list(s.scalars(select(PushSub).where(PushSub.user_id == user_id)))
+    if not subs:
+        notify.record('push', purpose, 'no device', 'no_device', 'Notifications are not turned on', user_id)
+        return 0
     sent = 0
     for sub in subs:
-        sent += await asyncio.to_thread(_send, sub, payload)
+        ok = await asyncio.to_thread(_send, sub, payload)
+        sent += ok
+        notify.record('push', purpose, sub.endpoint.split('/')[2] if '//' in sub.endpoint else 'device',
+                      'accepted' if ok else 'failed', '' if ok else 'Push service refused it', user_id)
     return sent
 
 
 @router.post('/push/test')
 async def push_test(user: User = Depends(require_user)):
-    n = await notify_user(user.id, {'title': 'Aagah alerts are on',
+    n = await notify_user(user.id, purpose='push_test', payload={'title': 'Aagah alerts are on',
                                     'body': 'You will hear from us when an official warning covers your trip.',
                                     'url': '/trips'})
     return {'sent': n}
@@ -132,7 +141,7 @@ async def match_alerts() -> int:
                                                       'body': a.headline or a.description[:180],
                                                       'url': f'/trips/{t.id}'}))
     for uid, _, payload in pending:
-        sent += await notify_user(uid, payload)
+        sent += await notify_user(uid, payload, purpose='trip_warning')
     return len(pending)
 
 

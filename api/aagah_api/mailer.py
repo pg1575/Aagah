@@ -24,10 +24,21 @@ def _send_sync(to: str, subject: str, text: str) -> None:
         s.send_message(msg)
 
 
-async def send(to: str, subject: str, text: str) -> None:
+async def send(to: str, subject: str, text: str, *, purpose: str = 'other', user_id: int | None = None) -> str:
+    """Send one email. Returns 'sent', 'failed' or 'not_sent' (no mail server set up) and records it in the
+    notification log. Never raises: one bad address must not stop the others."""
+    from . import notify
     OUTBOX.append({'to': to, 'subject': subject, 'text': text})
     del OUTBOX[:-50]
     if not settings.smtp_host:
-        log.info('EMAIL to=%s subject=%s\n%s', to, subject, text)
-        return
-    await asyncio.to_thread(_send_sync, to, subject, text)
+        log.info('EMAIL (not sent, no SMTP set up) subject=%s\n%s', subject, text)
+        status, detail = 'not_sent', 'No mail server set up; written to the server log'
+    else:
+        try:
+            await asyncio.to_thread(_send_sync, to, subject, text)
+            status, detail = 'sent', 'Handed to the mail server'
+        except Exception as e:  # noqa: BLE001
+            log.warning('email failed: %r', e)
+            status, detail = 'failed', type(e).__name__
+    notify.record('email', purpose, to, status, detail, user_id)
+    return status

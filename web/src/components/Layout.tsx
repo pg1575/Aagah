@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useApp } from '../lib/app'
 import { IconBag, IconCompass, IconHome, IconMoon, IconRoute, IconSos, IconSun } from './icons'
 
-function useOnline() {
+export function useOnline() {
   const [on, setOn] = useState(navigator.onLine)
   useEffect(() => {
     const a = () => setOn(true), b = () => setOn(false)

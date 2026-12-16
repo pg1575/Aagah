@@ -469,3 +469,5 @@ html[data-lite='1'] *, html[data-lite='1'] *::before, html[data-lite='1'] *::aft
 .source.src-down { border-left-color: var(--red); }
 .source-head { display: flex; justify-content: space-between; gap: .6rem; align-items: center; }
 @media (max-width: 560px) { .kv { grid-template-columns: 1fr; gap: 0; } .kv dd { margin-bottom: .45rem; } }
+.nl-failed { color: var(--red-ink); }
+.sos-page textarea { background: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.4); }

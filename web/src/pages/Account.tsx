@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, type Contact } from '../lib/api'
+import { api, type Contact, type SentMessage } from '../lib/api'
+import { fmtDateTime } from '../lib/format'
 import { useApp } from '../lib/app'
 import { ErrorBox, Loading, Page } from '../components/Layout'
 import { subscribePush } from '../lib/offline'
@@ -174,6 +175,8 @@ export default function Account() {
         {push && <p className="hint" style={{ marginTop: '.5rem' }}>{push}</p>}
       </section>
 
+      <SentMessages />
+
       <Prefs lang={lang} setLang={setLang} lite={lite} setLite={setLite} />
 
       <section className="section">
@@ -204,6 +207,32 @@ function Prefs({ lang, setLang, lite, setLite }: { lang: string; setLang: (l: 'e
           <span><b>{t('battery_light')}</b><br /><span className="small muted">{t('battery_light_hint')}</span></span>
         </label>
       </div>
+    </section>
+  )
+}
+
+const PURPOSE: Record<string, string> = {
+  sos: 'SOS', checkin_reminder: 'Check-in reminder to you', checkin_overdue: 'Missed check-in, to your contact',
+  checkin_safe: 'Safe check-in, to your contact', trip_warning: 'Warning for your trip', push_test: 'Test notification',
+}
+const STATUS_KEY = { sent: 'nl_sent', accepted: 'nl_accepted', failed: 'nl_failed', not_sent: 'nl_not_sent', no_device: 'nl_no_device' } as const
+
+function SentMessages() {
+  const { t } = useApp()
+  const [items, setItems] = useState<SentMessage[] | null>(null)
+  useEffect(() => { api<{ items: SentMessage[] }>('/api/notifications').then((r) => setItems(r.items)).catch(() => setItems([])) }, [])
+  return (
+    <section className="section">
+      <h2>{t('nl_title')}</h2>
+      <p className="muted small" style={{ margin: '.3rem 0 .8rem' }}>{t('nl_intro')}</p>
+      {items === null ? <Loading lines={2} /> : items.length === 0 ? <p className="muted">{t('nl_none')}</p> : (
+        <ul className="list">{items.slice(0, 20).map((n) => (
+          <li key={n.id}><div className="grow">
+            <span className="k">{PURPOSE[n.purpose] ?? n.purpose}</span> <span className="small muted">· {n.channel} · {n.to}</span><br />
+            <span className="small">{fmtDateTime(n.created)} · <b className={`nl-${n.status}`}>{t(STATUS_KEY[n.status] ?? 'nl_failed')}</b></span>
+          </div></li>
+        ))}</ul>
+      )}
     </section>
   )
 }

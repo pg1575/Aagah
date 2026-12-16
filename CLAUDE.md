@@ -18,7 +18,10 @@ Owner: pg1575. Users are Indian travellers; the UI is English and Hindi.
   - `journey.py` journey check: route stretches, forecast at arrival hour, warnings, climate, fuel/hospitals
     along the route (`POST /api/journey`; method in docs/RISK_METHODOLOGY.md)
   - `planner.py` rules planner (`make_plan`); `ai.py` Claude planner and trip assistant (off without a key)
-  - `auth.py` Google, email link, phone OTP (`sms.py`, MSG91); `trips.py`, `safety.py`, `push.py`
+  - `auth.py` Google, email link, phone OTP (`sms.py`, MSG91); `trips.py` (family links expire/renew/views),
+    `safety.py` (check-in: remind traveller, then email contacts after the grace period; SOS), `push.py`
+  - `notify.py` notification log: every email/push attempt with an honest status, masked recipient (`/api/notifications`)
+  - `db.py` timestamps use `UTCDateTime` (SQLite drops offsets); `_add_missing_columns` adds new nullable columns to old DBs
   - `shop.py` + `kit/` Instamart MCP client: matching, cart, checkout (Cash or UPI), new addresses
   - `data/` built `climate.npz` and `aagah.sqlite` (do not edit by hand; rebuild with `data/build/`)
 - `web/` Vite 6, React 19, TypeScript, react-router 7, three.js (3D India), MapLibre, PWA (vite-plugin-pwa injectManifest)
@@ -39,7 +42,7 @@ Owner: pg1575. Users are Indian travellers; the UI is English and Hindi.
 cd web && npm ci && npm run build          # the API serves web/dist
 cd api && python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 cd api && uvicorn aagah_api.main:app --port 8000      # http://localhost:8000
-cd api && pytest -q                         # 45 tests; live services replaced by fixtures in api/tests/fixtures
+cd api && pytest -q                         # 50 tests; live services replaced by fixtures in api/tests/fixtures
 python -m stub_server.instamart_stub        # from repo root, for the trip kit (http://127.0.0.1:8765)
 cd web && npm run dev                       # http://localhost:5173, proxies /api to :8000
 ```

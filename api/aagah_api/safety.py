@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from . import mailer
+from . import mailer, notify, push
 from .auth import require_user
 from .config import settings
 from .db import CheckIn, Contact, Trip, User, now, session, display_name
@@ -73,9 +73,19 @@ class CheckInIn(BaseModel):
     lon: float | None = None
 
 
+def _aware(d: dt.datetime | None) -> dt.datetime | None:
+    return d if d is None or d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
+
+
 def checkin_json(c: CheckIn) -> dict:
-    return {'id': c.id, 'trip_id': c.trip_id, 'note': c.note, 'due': c.due.isoformat(), 'status': c.status,
-            'lat': c.lat, 'lon': c.lon, 'closed': c.closed.isoformat() if c.closed else None}
+    due = _aware(c.due)
+    return {'id': c.id, 'trip_id': c.trip_id, 'note': c.note, 'due': due.isoformat(), 'status': c.status,
+            'lat': c.lat, 'lon': c.lon, 'closed': c.closed.isoformat() if c.closed else None,
+            # contacts are told this long after the due time, unless the traveller checks in first
+            'contacts_told_after': (due + dt.timedelta(minutes=settings.checkin_grace_minutes)).isoformat(),
+            'reminded_at': _aware(c.reminded_at).isoformat() if c.reminded_at else None,
+            'alerted_at': _aware(c.alerted_at).isoformat() if c.alerted_at else None,
+            'contacts_emailed': c.contacts_emailed, 'contacts_attempted': c.contacts_attempted}
 
 
 @router.get('/checkins')
@@ -94,7 +104,7 @@ def start_checkin(body: CheckInIn, user: User = Depends(require_user)):
             t = s.get(Trip, body.trip_id)
             if t is None or t.user_id != user.id:
                 raise HTTPException(404, 'Trip not found.')
-        for old in s.scalars(select(CheckIn).where(CheckIn.user_id == user.id, CheckIn.status == 'open')):
+        for old in s.scalars(select(CheckIn).where(CheckIn.user_id == user.id, CheckIn.status.in_(('open', 'reminded')))):
             old.status, old.closed = 'cancelled', now()
         c = CheckIn(user_id=user.id, trip_id=body.trip_id, note=body.note.strip(), lat=body.lat, lon=body.lon,
                     due=now() + dt.timedelta(hours=body.hours))
@@ -109,6 +119,8 @@ async def finish_checkin(cid: int, user: User = Depends(require_user)):
         c = s.get(CheckIn, cid)
         if c is None or c.user_id != user.id:
             raise HTTPException(404, 'Check-in not found.')
+        if c.status in ('done', 'cancelled'):
+            return checkin_json(c)
         was_alerted = c.status == 'alerted'
         c.status, c.closed = 'done', now()
         out = checkin_json(c)
@@ -116,7 +128,8 @@ async def finish_checkin(cid: int, user: User = Depends(require_user)):
         name = display_name(user)
     if was_alerted:
         await asyncio.gather(*(mailer.send(e, f'{name} has checked in safely',
-                                           f'{name} has now checked in on Aagah. They are safe.') for e in contacts))
+                                           f'{name} has now checked in on Aagah. They are safe.',
+                                           purpose='checkin_safe', user_id=user.id) for e in contacts))
     return out
 
 
@@ -138,8 +151,12 @@ async def sos(body: SosIn, user: User = Depends(require_user)):
              f'{body.lon:.5f}') if body.lat is not None and body.lon is not None else 'Location not shared.'
     text = (f'{name} pressed SOS on Aagah and may need help.\n\nLast known location: {where}\n\n'
             f'{body.note}\n\nTry calling them. If you cannot reach them, call 112.')
-    await asyncio.gather(*(mailer.send(e, f'SOS from {name}', text) for e in emails))
-    return {'sent': len(emails)}
+    results = await asyncio.gather(*(mailer.send(e, f'SOS from {name}', text, purpose='sos', user_id=user.id)
+                                     for e in emails))
+    sent = sum(r == 'sent' for r in results)
+    # Be exact about what happened: 'not_sent' means no mail server is set up on this server.
+    return {'sent': sent, 'attempted': len(emails), 'not_sent': sum(r == 'not_sent' for r in results),
+            'failed': sum(r == 'failed' for r in results)}
 
 
 async def overdue_loop(stop: asyncio.Event) -> None:
@@ -155,24 +172,53 @@ async def overdue_loop(stop: asyncio.Event) -> None:
 
 
 async def check_overdue() -> int:
-    sends = []
+    """Missed check-ins, in two steps.
+
+    1. At the due time: remind the traveller (push to their phone) and mark the check-in 'reminded'.
+    2. checkin_grace_minutes later, if they still have not checked in: email their contacts, mark 'alerted'.
+    Returns how many contact emails were attempted.
+    """
+    reminders: list[tuple[int, dict]] = []
+    sends: list[tuple[str, str, str, int]] = []
+    t_now = now()
+    grace = dt.timedelta(minutes=settings.checkin_grace_minutes)
     with session() as s:
-        due = s.scalars(select(CheckIn).where(CheckIn.status == 'open', CheckIn.due < now())).all()
-        for c in due:
+        for c in s.scalars(select(CheckIn).where(CheckIn.status == 'open', CheckIn.due < t_now)).all():
+            c.status, c.reminded_at = 'reminded', t_now
+            mins = settings.checkin_grace_minutes
+            reminders.append((c.user_id, {'title': 'Time to check in',
+                                          'body': f'Tap to tell Aagah you are safe. Your contacts will be told in {mins} minutes if you do not.',
+                                          'url': f'/trips/{c.trip_id}' if c.trip_id else '/trips'}))
+        for c in s.scalars(select(CheckIn).where(CheckIn.status == 'reminded', CheckIn.due < t_now - grace)).all():
             user = s.get(User, c.user_id)
             emails = [x.email for x in s.scalars(select(Contact).where(Contact.user_id == c.user_id)) if x.email]
             trip = s.get(Trip, c.trip_id) if c.trip_id else None
             name = display_name(user)
+            due = _aware(c.due).astimezone(dt.timezone(dt.timedelta(hours=5, minutes=30)))
             where = (f'\nLast location they shared: https://www.openstreetmap.org/?mlat={c.lat:.5f}&mlon={c.lon:.5f}'
                      if c.lat is not None and c.lon is not None else '')
             trip_txt = f"\nTrip: {trip.title}, {trip.start:%d %b} to {trip.end:%d %b}." if trip else ''
             link = f"\nTrip plan: {settings.base_url}/t/{trip.share_token}" if trip and trip.share_token else ''
-            text = (f'{name} planned to check in on Aagah by {c.due.astimezone(dt.timezone(dt.timedelta(hours=5.5))):%d %b, %I:%M %p} IST '
-                    f'and has not done so.{trip_txt}{where}{link}\nTheir note: {c.note or "none"}\n\n'
+            text = (f'{name} planned to check in on Aagah by {due:%d %b, %I:%M %p} IST '
+                    f'and has not done so, even after a reminder.{trip_txt}{where}{link}\nTheir note: {c.note or "none"}\n\n'
                     f'Try calling them. If you cannot reach them and are worried, call 112.')
             for e in emails:
-                sends.append((e, f'{name} has not checked in', text))
-            c.status = 'alerted'
-    for e, sub, text in sends:
-        await mailer.send(e, sub, text)
+                sends.append((e, f'{name} has not checked in', text, c.user_id, c.id))
+            c.status, c.alerted_at, c.contacts_attempted, c.contacts_emailed = 'alerted', t_now, len(emails), 0
+    for uid, payload in reminders:
+        await push.notify_user(uid, payload, purpose='checkin_reminder')
+    sent_ok: dict[int, int] = {}
+    for e, sub, text, uid, cid in sends:
+        if await mailer.send(e, sub, text, purpose='checkin_overdue', user_id=uid) == 'sent':
+            sent_ok[cid] = sent_ok.get(cid, 0) + 1
+    if sent_ok:
+        with session() as s:
+            for cid, n in sent_ok.items():
+                s.get(CheckIn, cid).contacts_emailed = n
     return len(sends)
+
+
+@router.get('/notifications')
+def my_notifications(user: User = Depends(require_user)):
+    """Messages Aagah tried to send for this account, with what happened to each."""
+    return {'items': notify.recent(user.id, 50)}

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, type CheckIn, type Contact, type Trip as TripT } from '../lib/api'
 import { useApp } from '../lib/app'
 import { fmtDateTime } from '../lib/format'
-import { ErrorBox, Loading, Page } from '../components/Layout'
+import { ErrorBox, Loading, Page, useOnline } from '../components/Layout'
 import { DaysView, Overview, PackingView, PlanHeader, PlanTabs, RouteView } from '../components/PlanView'
 import { cacheUrls } from '../lib/offline'
 import { AskTrip } from '../components/AiBits'
@@ -12,7 +12,9 @@ type TabKey = 'overview' | 'days' | 'route' | 'packing' | 'safety' | 'share'
 
 export default function Trip() {
   const { id } = useParams()
-  const { user, loading } = useApp()
+  const { user, loading, t } = useApp()
+  const online = useOnline()
+  const offlineAt = (() => { try { return localStorage.getItem(`aagah.offline.${id}`) } catch { return null } })()
   const nav = useNavigate()
   const [trip, setTrip] = useState<TripT | null>(null)
   const [error, setError] = useState<unknown>(null)
@@ -46,6 +48,10 @@ export default function Trip() {
           <button className="btn" onClick={refresh} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh forecast and warnings'}</button>
           <button className="linkbtn" onClick={remove}>Delete trip</button>
         </div>} />
+      <p className="small muted" style={{ marginTop: '.6rem' }}>
+        {trip.updated ? `Forecast and warnings last updated ${fmtDateTime(trip.updated)}.` : ''}
+      </p>
+      {!online && <p className="alert-box warn" role="status">{t('off_stale', { when: fmtDateTime(offlineAt ?? trip.updated ?? '') })}</p>}
       {trip.alerts.length > 0 && (
         <div className="alert-box soft" style={{ marginTop: '1rem' }}>
           <b>Warnings sent for this trip</b>
@@ -77,7 +83,10 @@ function SafetyTab({ trip }: { trip: TripT }) {
     api<{ checkins: CheckIn[] }>('/api/checkins').then((r) => setCheckins(r.checkins.filter((c) => c.trip_id === trip.id))).catch(() => undefined)
   }, [trip.id])
   useEffect(load, [load])
-  const open = checkins.find((c) => c.status === 'open' || c.status === 'alerted')
+  const { t } = useApp()
+  const open = checkins.find((c) => c.status === 'open' || c.status === 'reminded' || c.status === 'alerted')
+  const [savedAt, setSavedAt] = useState<string | null>(() => { try { return localStorage.getItem(`aagah.offline.${trip.id}`) } catch { return null } })
+  const graceMin = open?.contacts_told_after ? Math.round((Date.parse(open.contacts_told_after) - Date.parse(open.due)) / 60000) : 15
 
   async function start() {
     setErr(null)
@@ -85,7 +94,7 @@ function SafetyTab({ trip }: { trip: TripT }) {
       ? navigator.geolocation.getCurrentPosition(res, () => res(null), { timeout: 6000 }) : res(null))
     try {
       await api('/api/checkins', { method: 'POST', json: { hours, note, trip_id: trip.id, lat: pos?.coords.latitude ?? null, lon: pos?.coords.longitude ?? null } })
-      setMsg(`Check-in set. If you do not check in within ${hours} hours, we email your contacts.`)
+      setMsg(`Check-in set for ${hours} hours from now.`)
       load()
     } catch (e) { setErr(e) }
   }
@@ -99,6 +108,11 @@ function SafetyTab({ trip }: { trip: TripT }) {
     const urls = [`/api/trips/${trip.id}`, `/api/emergency`, `/api/contacts`, `/api/help-near?lat=${d.lat}&lon=${d.lon}&limit=20`,
       d.place_id ? `/api/place/${d.place_id}` : `/api/destination/${d.pin}`, '/sos', `/trips/${trip.id}`]
     const r = await cacheUrls(urls)
+    if (r && r.ok > 0) {
+      const at = new Date().toISOString()
+      try { localStorage.setItem(`aagah.offline.${trip.id}`, at) } catch { /* private mode */ }
+      setSavedAt(at)
+    }
     setOffline(r ? `Saved ${r.ok} of ${r.total} items on this phone. The trip, emergency numbers and nearby help open without a signal.` : 'Offline saving needs the installed app or a supported browser.')
   }
 
@@ -108,12 +122,18 @@ function SafetyTab({ trip }: { trip: TripT }) {
       {msg && <p className="alert-box ok" role="status">{msg}</p>}
       <section>
         <h2>Check-in</h2>
-        <p className="muted" style={{ margin: '.3rem 0 .8rem' }}>Going somewhere remote? Set a time to check in. If you don’t, we email your emergency contacts with your trip and last shared location.</p>
+        <p className="muted" style={{ margin: '.3rem 0 .8rem' }}>Going somewhere remote? Set a time to check in. {t('ci_how', { m: graceMin })}</p>
         {open ? (
           <div className="panel">
-            <p><b>{open.status === 'alerted' ? 'Your contacts have been alerted.' : 'Check-in running.'}</b> Due by {fmtDateTime(open.due)}.</p>
+            <p className={open.status === 'open' ? '' : 'alert-box warn'}><b>
+              {open.status === 'open' && t('ci_running', { when: fmtDateTime(open.due) })}
+              {open.status === 'reminded' && t('ci_reminded', { when: fmtDateTime(open.contacts_told_after ?? open.due) })}
+              {open.status === 'alerted' && (open.contacts_emailed
+                ? t('ci_alerted', { when: fmtDateTime(open.alerted_at ?? open.due), n: open.contacts_emailed })
+                : t('ci_alert_failed'))}
+            </b></p>
             {open.note && <p className="muted small">{open.note}</p>}
-            <div className="actions"><button className="btn primary" onClick={() => done(open.id)}>I’m safe: check in now</button></div>
+            <div className="actions"><button className="btn primary" onClick={() => done(open.id)}>{t('ci_safe')}</button></div>
           </div>
         ) : contacts && contacts.length === 0 ? (
           <p className="alert-box soft">Add an emergency contact first, in <Link to="/account">your account</Link>.</p>
@@ -140,7 +160,8 @@ function SafetyTab({ trip }: { trip: TripT }) {
       <section>
         <h2>Offline trip pack</h2>
         <p className="muted" style={{ margin: '.3rem 0 .8rem' }}>Saves this trip, emergency numbers, your contacts and help near {trip.plan.destination.name} on this phone, for places without a signal.</p>
-        <button className="btn" onClick={saveOffline}>Save for offline use</button>
+        <p className="small" style={{ marginBottom: '.6rem' }}>{savedAt ? t('off_saved', { when: fmtDateTime(savedAt) }) : t('off_never')}</p>
+        <button className="btn" onClick={saveOffline}>{savedAt ? 'Save again with the latest information' : 'Save for offline use'}</button>
         {offline && <p className="hint" style={{ marginTop: '.5rem' }}>{offline}</p>}
       </section>
     </div>
@@ -148,23 +169,59 @@ function SafetyTab({ trip }: { trip: TripT }) {
 }
 
 function ShareTab({ trip, onChange }: { trip: TripT; onChange: () => void }) {
+  const { t } = useApp()
   const [copied, setCopied] = useState(false)
-  const url = trip.share_token ? `${window.location.origin}/t/${trip.share_token}` : null
-  async function share() { await api(`/api/trips/${trip.id}/share`, { method: 'POST' }); onChange() }
-  async function stop() { await api(`/api/trips/${trip.id}/share`, { method: 'DELETE' }); onChange() }
+  const [days, setDays] = useState<number | 0>(0)       // 0: until three days after the trip
+  const [err, setErr] = useState<unknown>(null)
+  const live = trip.shared && !!trip.share_token
+  const url = live ? `${window.location.origin}/t/${trip.share_token}` : null
+  const expiredBefore = !live && !!trip.share_token
+  async function call(json: Record<string, unknown> | null, method: 'POST' | 'DELETE' = 'POST') {
+    setErr(null); setCopied(false)
+    try { await api(`/api/trips/${trip.id}/share`, method === 'POST' ? { method, json: json ?? {} } : { method }); onChange() } catch (e) { setErr(e) }
+  }
+  const lengthPicker = (
+    <label className="field" style={{ maxWidth: '18rem' }}><span>{t('sh_length')}</span>
+      <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+        <option value={0}>{t('sh_until_trip')}</option>
+        {[1, 3, 7, 14, 30].map((n) => <option key={n} value={n}>{t('sh_days', { n })}</option>)}
+      </select></label>
+  )
   return (
     <div style={{ maxWidth: '40rem' }}>
       <p className="muted">Family can see your plan, the warnings in force at your destination and whether you have checked in. They cannot see your contacts or change anything.</p>
+      {err ? <ErrorBox error={err} /> : null}
+      {expiredBefore && <p className="alert-box soft" style={{ marginTop: '1rem' }}>{t('sh_expired')}</p>}
       {url ? (
         <div className="panel" style={{ marginTop: '1rem', display: 'grid', gap: '.7rem' }}>
           <input type="text" readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="Family link" />
+          <p className="small">
+            {trip.share_expires && t('sh_expires', { when: fmtDateTime(trip.share_expires) })}{' '}
+            {trip.share_views ? t('sh_views', { n: trip.share_views, when: fmtDateTime(trip.share_last_viewed ?? '') }) : t('sh_views_none')}
+          </p>
           <div className="actions" style={{ marginTop: 0 }}>
-            <button className="btn primary" onClick={async () => { await navigator.clipboard?.writeText(url); setCopied(true) }}>{copied ? 'Copied' : 'Copy link'}</button>
+            <button className="btn primary" onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true) } catch { /* select the box instead */ } }}>{copied ? t('sh_copied') : t('sh_copy')}</button>
             <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(`My trip plan on Aagah: ${trip.title}. ${url}`)}`} target="_blank" rel="noreferrer">Send on WhatsApp</a>
-            <button className="linkbtn" onClick={stop}>Stop sharing</button>
           </div>
+          <details>
+            <summary className="small">{t('sh_update_length')}, {t('sh_renew').toLowerCase()} or {t('sh_stop').toLowerCase()}</summary>
+            <div style={{ display: 'grid', gap: '.6rem', marginTop: '.6rem' }}>
+              {lengthPicker}
+              <div className="actions" style={{ marginTop: 0 }}>
+                <button className="btn small" onClick={() => call(days ? { days } : {})}>{t('sh_update_length')}</button>
+                <button className="btn small" onClick={() => call({ ...(days ? { days } : {}), renew: true })}>{t('sh_renew')}</button>
+                <button className="btn small danger" onClick={() => call(null, 'DELETE')}>{t('sh_stop')}</button>
+              </div>
+              <p className="small muted">{t('sh_renew_note')}</p>
+            </div>
+          </details>
         </div>
-      ) : <div className="actions"><button className="btn primary" onClick={share}>Create a family link</button></div>}
+      ) : (
+        <div className="panel" style={{ marginTop: '1rem', display: 'grid', gap: '.7rem' }}>
+          {lengthPicker}
+          <div><button className="btn primary" onClick={() => call(days ? { days } : {})}>{t('sh_create')}</button></div>
+        </div>
+      )}
     </div>
   )
 }

@@ -103,9 +103,15 @@ export interface PlanRequest {
 }
 export interface TripSummary {
   id: number; title: string; start: string; end: string; shared: boolean; share_token: string | null
+  share_expires?: string | null; share_views?: number; share_last_viewed?: string | null
   level: string; flags: string[]; destination: Spot; updated: string | null
 }
 export interface Trip extends TripSummary { plan: Plan; alerts: { id: string; headline: string; severity: string; created: string }[] }
 export interface User { id: number; email: string | null; phone: string | null; name: string | null; language: string }
 export interface Contact { id: number; name: string; phone: string | null; email: string | null }
-export interface CheckIn { id: number; trip_id: number | null; note: string; due: string; status: string; lat: number | null; lon: number | null; closed: string | null }
+export interface CheckIn {
+  id: number; trip_id: number | null; note: string; due: string; status: 'open' | 'reminded' | 'done' | 'alerted' | 'cancelled'
+  lat: number | null; lon: number | null; closed: string | null; contacts_told_after?: string; reminded_at?: string | null; alerted_at?: string | null
+  contacts_emailed?: number | null; contacts_attempted?: number | null
+}
+export interface SentMessage { id: number; created: string; channel: string; purpose: string; to: string; status: 'sent' | 'accepted' | 'failed' | 'not_sent' | 'no_device'; detail: string }

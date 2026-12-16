@@ -39,6 +39,8 @@ class Settings:
         'SACHET_FEED', 'https://sachet.ndma.gov.in/cap_public_website/rss/rss_india.xml'))
     osrm_url: str = field(default_factory=lambda: os.environ.get('OSRM_URL', 'https://router.project-osrm.org'))
     live_enabled: bool = field(default_factory=lambda: _bool('AAGAH_LIVE', True))
+    # check-ins: when one is missed, remind the traveller first, then tell their contacts this many minutes later
+    checkin_grace_minutes: int = field(default_factory=lambda: int(os.environ.get('AAGAH_CHECKIN_GRACE_MIN', '15')))
     background_jobs: bool = field(default_factory=lambda: _bool('AAGAH_JOBS', True))
     # web push
     vapid_private_key: str = field(default_factory=lambda: os.environ.get('VAPID_PRIVATE_KEY', ''))

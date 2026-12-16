@@ -49,8 +49,15 @@ def test_checkin_alerts_contacts_when_overdue(signed_in):
     ci = c.post('/api/checkins', json={'hours': 2, 'note': 'Trek to Bhrigu Lake', 'lat': 32.29, 'lon': 77.23}).json()
     with session() as s:                                   # pretend the time has passed
         s.get(CheckIn, ci['id']).due = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=1)
+    n_mail = len(mailer.OUTBOX)
+    assert asyncio.run(safety.check_overdue()) == 0, 'first the traveller is reminded, family is not told yet'
+    assert len(mailer.OUTBOX) == n_mail
+    assert c.get('/api/checkins').json()['checkins'][0]['status'] == 'reminded'
+    with session() as s:                                   # the grace period passes too
+        s.get(CheckIn, ci['id']).due = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=16)
     sent = asyncio.run(safety.check_overdue())
     assert sent == 1 and mailer.OUTBOX[-1]['to'] == 'asha@example.com'
+    assert 'even after a reminder' in mailer.OUTBOX[-1]['text']
     assert 'Bhrigu Lake' in mailer.OUTBOX[-1]['text'] and 'openstreetmap.org' in mailer.OUTBOX[-1]['text']
     c.post(f"/api/checkins/{ci['id']}/done")
     assert 'checked in safely' in mailer.OUTBOX[-1]['subject']
@@ -61,7 +68,8 @@ def test_sos_emails_contacts(signed_in):
     c = signed_in
     assert c.post('/api/sos', json={'lat': 32.2, 'lon': 77.1}).status_code == 400
     c.post('/api/contacts', json={'name': 'Ravi', 'email': 'ravi@example.com'})
-    assert c.post('/api/sos', json={'lat': 32.2, 'lon': 77.1}).json() == {'sent': 1}
+    # no mail server in tests: the answer says so instead of claiming the email went out
+    assert c.post('/api/sos', json={'lat': 32.2, 'lon': 77.1}).json() == {'sent': 0, 'attempted': 1, 'not_sent': 1, 'failed': 0}
     assert mailer.OUTBOX[-1]['subject'].startswith('SOS from')
 
 

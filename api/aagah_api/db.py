@@ -9,6 +9,7 @@ import secrets
 from contextlib import contextmanager
 
 from sqlalchemy import (JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, create_engine, event, inspect, select)
+from sqlalchemy.types import TypeDecorator
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 
 from .config import settings
@@ -20,6 +21,25 @@ def now() -> dt.datetime:
 
 def token(n: int = 24) -> str:
     return secrets.token_urlsafe(n)
+
+
+class UTCDateTime(TypeDecorator):
+    """A timestamp that always comes back with its UTC offset. SQLite drops the offset when it stores a datetime,
+    which made times read back as naive and shown 5h30m off in the app."""
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is not None and value.tzinfo is not None:
+            value = value.astimezone(dt.timezone.utc)
+            if dialect.name == 'sqlite':
+                value = value.replace(tzinfo=None)
+        return value
+
+    def process_result_value(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            value = value.replace(tzinfo=dt.timezone.utc)
+        return value
 
 
 class Base(DeclarativeBase):
@@ -34,7 +54,7 @@ class User(Base):
     name: Mapped[str | None] = mapped_column(String(200))
     google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)
     language: Mapped[str] = mapped_column(String(8), default='en')
-    created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now)
     trips: Mapped[list['Trip']] = relationship(back_populates='user', cascade='all, delete-orphan')
     contacts: Mapped[list['Contact']] = relationship(back_populates='user', cascade='all, delete-orphan')
 
@@ -43,15 +63,15 @@ class SessionRow(Base):
     __tablename__ = 'sessions'
     id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: token(32))
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
-    created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
-    expires: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    created: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now)
+    expires: Mapped[dt.datetime] = mapped_column(UTCDateTime())
 
 
 class LoginToken(Base):
     __tablename__ = 'login_tokens'
     id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: token(32))
     email: Mapped[str] = mapped_column(String(320))
-    created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now)
     used: Mapped[bool] = mapped_column(Boolean, default=False)
     next_url: Mapped[str] = mapped_column(String(300), default='/')
 
@@ -63,7 +83,7 @@ class PhoneCode(Base):
     phone: Mapped[str] = mapped_column(String(16), index=True)
     salt: Mapped[str] = mapped_column(String(32))
     code_hash: Mapped[str] = mapped_column(String(64))
-    created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     used: Mapped[bool] = mapped_column(Boolean, default=False)
     next_url: Mapped[str] = mapped_column(String(300), default='/')
@@ -81,8 +101,11 @@ class Trip(Base):
     lat: Mapped[float] = mapped_column()
     lon: Mapped[float] = mapped_column()
     share_token: Mapped[str | None] = mapped_column(String(64), unique=True)
-    created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
-    updated: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    share_expires: Mapped[dt.datetime | None] = mapped_column(UTCDateTime())   # family link stops working after this
+    share_views: Mapped[int | None] = mapped_column(Integer, default=0)
+    share_last_viewed: Mapped[dt.datetime | None] = mapped_column(UTCDateTime())
+    created: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now)
+    updated: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now, onupdate=now)
     user: Mapped[User] = relationship(back_populates='trips')
     alerts: Mapped[list['TripAlert']] = relationship(back_populates='trip', cascade='all, delete-orphan')
 
@@ -103,12 +126,16 @@ class CheckIn(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
     trip_id: Mapped[int | None] = mapped_column(ForeignKey('trips.id', ondelete='SET NULL'))
     note: Mapped[str] = mapped_column(Text, default='')
-    due: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), index=True)
+    due: Mapped[dt.datetime] = mapped_column(UTCDateTime(), index=True)
     lat: Mapped[float | None] = mapped_column()
     lon: Mapped[float | None] = mapped_column()
-    status: Mapped[str] = mapped_column(String(16), default='open')     # open, done, alerted, cancelled
-    created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
-    closed: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(16), default='open')     # open, reminded, done, alerted, cancelled
+    reminded_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime())   # traveller nudged before family
+    alerted_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime())
+    contacts_emailed: Mapped[int | None] = mapped_column(Integer)      # emails the mail server accepted
+    contacts_attempted: Mapped[int | None] = mapped_column(Integer)
+    created: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now)
+    closed: Mapped[dt.datetime | None] = mapped_column(UTCDateTime())
 
 
 class PushSub(Base):
@@ -117,7 +144,7 @@ class PushSub(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
     endpoint: Mapped[str] = mapped_column(Text, unique=True)
     keys: Mapped[dict] = mapped_column(JSON)
-    created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now)
 
 
 class TripAlert(Base):
@@ -127,7 +154,7 @@ class TripAlert(Base):
     alert_id: Mapped[str] = mapped_column(String(64))
     headline: Mapped[str] = mapped_column(Text)
     severity: Mapped[str] = mapped_column(String(16))
-    created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now)
     trip: Mapped[Trip] = relationship(back_populates='alerts')
 
 
@@ -194,15 +221,49 @@ class AlertRecord(Base):
     effective: Mapped[str | None] = mapped_column(String(40))
     expires: Mapped[str | None] = mapped_column(String(40), index=True)
     bbox: Mapped[list] = mapped_column(default=list)                         # [min_lon, min_lat, max_lon, max_lat]
-    first_seen: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
-    last_seen: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+    first_seen: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now, index=True)
+    last_seen: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now)
     replaced_by: Mapped[str | None] = mapped_column(String(40))
     replaced_how: Mapped[str | None] = mapped_column(String(12))             # 'updated' or 'cancelled'
+
+
+class NotificationLog(Base):
+    """Every message Aagah tried to send, and what became of it as far as Aagah can know.
+
+    status: sent (handed to the mail server), accepted (the push service took it; delivery to the phone is not
+    confirmed), failed, not_sent (no provider set up, written to the server log only), no_device (no push
+    subscription for that person). Recipients are stored masked.
+    """
+    __tablename__ = 'notification_log'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=now, index=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    channel: Mapped[str] = mapped_column(String(12))        # email, push, sms
+    purpose: Mapped[str] = mapped_column(String(32), index=True)
+    to_masked: Mapped[str] = mapped_column(String(80), default='')
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    detail: Mapped[str] = mapped_column(String(300), default='')
+
+
+def _add_missing_columns() -> None:
+    """create_all makes new tables but never adds columns to old ones; add any nullable column that is missing."""
+    insp = inspect(engine)
+    for table in Base.metadata.sorted_tables:
+        if not insp.has_table(table.name):
+            continue
+        have = {c['name'] for c in insp.get_columns(table.name)}
+        for col in table.columns:
+            if col.name in have or not col.nullable:
+                continue
+            ddl = col.type.compile(dialect=engine.dialect)
+            with engine.begin() as c:
+                c.exec_driver_sql(f'ALTER TABLE {table.name} ADD COLUMN "{col.name}" {ddl}')
 
 
 def init_db() -> None:
     _migrate()
     Base.metadata.create_all(engine)
+    _add_missing_columns()
 
 
 @contextmanager

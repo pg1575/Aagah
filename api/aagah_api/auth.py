@@ -118,9 +118,11 @@ async def email_link(body: EmailIn):
         s.add(t)
         s.flush()
         link = f'{settings.base_url}/api/auth/email/verify?token={t.id}'
-    await mailer.send(email, 'Your Aagah sign-in link',
-                      f'Open this link to sign in to Aagah:\n\n{link}\n\nIt works once and expires in {LINK_MINUTES} '
-                      f'minutes. If you did not ask for it, ignore this email.')
+    st = await mailer.send(email, 'Your Aagah sign-in link',
+                           f'Open this link to sign in to Aagah:\n\n{link}\n\nIt works once and expires in {LINK_MINUTES} '
+                           f'minutes. If you did not ask for it, ignore this email.', purpose='signin')
+    if st == 'failed':
+        raise HTTPException(502, 'We could not send the email. Try again in a minute, or sign in with your phone.')
     out = {'sent': True}
     if settings.dev_mode and not settings.smtp_host:
         out['dev_link'] = link       # local development only: no mail server configured

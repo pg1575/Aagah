@@ -19,14 +19,15 @@ Status key: **Verified** (fully working and tested), **Partial**, **UI only**, *
 | 11 | Accounts | Google sign-in | Blocked | I | Needs OAuth client |
 | 12 | Accounts | Data export, account deletion, sign out | Verified | T | Sign out is this device only; no "sign out everywhere" |
 | 13 | Trips | Save, list, refresh forecast and warnings, delete | Verified | T | No itinerary versions |
-| 14 | Trips | Family view-only link, revoke | Verified | T | Links never expire |
+| 14 | Trips | Family view-only link: expires (default 3 days after the trip, or 1–30 days), new link replaces old, turn off, view count | Verified | T (unit + browser) | |
 | 15 | Safety | Contacts (max 5) | Verified | T | |
-| 16 | Safety | Check-in timer, overdue email to contacts, "checked in safely" follow-up | Partial | T | No reminder before escalation; email only |
-| 17 | Safety | SOS: call 112, share location by WhatsApp/SMS, email contacts, nearest help, emergency numbers | Verified | T | Emails need SMTP; no copyable message or last-known-location time |
+| 16 | Safety | Check-in timer; at the due time a push reminder to the traveller; contacts emailed 15 min later (AAGAH_CHECKIN_GRACE_MIN); "checked in safely" follow-up; screen says how many contacts were really emailed | Verified | T (unit + browser) | Contacts get email only (SMS needs MSG91/DLT); push needs notifications on |
+| 17 | Safety | SOS: call 112 (opens dialler), share location, SMS (opens SMS app), copyable message with map link and time, last known location with its time when GPS fails, email contacts with exact result, nearest help, emergency numbers | Verified | T (browser, both themes) | Emails need SMTP; the screen says so when none is set up |
 | 18 | Safety | Help directory: ~129k OSM hospitals, clinics, pharmacies, police, fire + Wikidata/GeoNames | Verified | T | No phone numbers, hours or verification dates |
 | 19 | Warnings | NDMA SACHET CAP feed with polygons, all-India and by location; alert log with lifecycle (in force, replaced, withdrawn, expired, drill), revision chain, filters (severity, type, status, period, text), detail page with map, data source status page | Verified | T (7 unit/API tests + 60 browser checks, live SACHET) | One source (SACHET); source health is in memory and resets on restart |
 | 20 | Warnings | Push when a warning covers a trip | Partial | T (unit) | Needs HTTPS for push; deduplicated per trip and alert |
-| 21 | Offline | Service worker shell, cached data, offline trip pack, SOS works offline once opened | Partial | T | No "last synced" or stale labels |
+| 21 | Offline | Service worker shell, cached data, offline trip pack with saved time, "last updated" on trips, stale warning when offline; new builds take over at once | Verified | T | |
+| 22b | Notifications | Log of every email/push attempt with honest status (sent, accepted by push service, failed, not sent: no provider, no device); recipients masked; shown on the account page | Verified | T (unit + browser) | Push "accepted" is not proof of delivery; no SMS channel yet |
 | 22 | Kit | Instamart: match, review, cart, confirm, Cash/UPI, new address, payment status | Blocked | T (stand-in) | Needs Swiggy approval; real tool schemas unverified |
 | 23 | UI | Light and dark themes, Hindi, keyboard and screen-reader basics | Verified | T | Not every string translated (some page text English only) |
 | 24 | Android | Trusted Web Activity project, builds AAB/APK, assetlinks endpoint | Blocked | T (build) | Needs domain, upload key, Play account |
