@@ -17,18 +17,12 @@ Ordered by impact on a traveller's safety and trust. Status is as of 16 December
 
 | Gap | Notes |
 |---|---|
-| Fuzzy search (misspellings, transliterations) | Add a trigram or Double Metaphone index to the FTS table at data build; Hindi ↔ Latin transliteration table |
-| Full Hindi interface | Move page text into `strings.ts`; about 300 strings |
 | Live location sharing during a trip | Family sees only plan and check-in status today. Needs consent screens, expiry and a stop button; browsers stop background location when the app is closed |
-| Offline check-in queue | Queue "I'm OK" in the service worker (Background Sync where supported) and show it as pending |
 | Route deviation alerts | Needs live location; out of scope for the PWA in the background |
 | More hazard sources | CWC river levels (no public API), NCS earthquakes (USGS as fallback), INCOIS high-wave RSS, CPCB AQI (data.gov.in), NASA FIRMS fires after terms review |
 | Road status | No official machine-readable feed; partnership needed (Mappls, state police, BRO) |
-| Community reports with moderation | Data model, moderation queue in `/admin`, labels: Official / Verified / Community / Unverified |
-| Facility verification | Help points lack phone, hours and verification date; add fields to the data build and a staff verification tool |
+| Facility verification | Addresses and mapped hours are in (facilities.sqlite); phone numbers via Google Places on tap need `GOOGLE_MAPS_API_KEY`; a staff verification tool (mark a facility checked, with date) is still to build |
 | Manual advisories by staff | Must be clearly labelled "Aagah advisory", never "official"; two-person approval; audit log exists |
-| General API rate limiting, "sign out everywhere" | Middleware limiter; delete all sessions for a user |
-| Notification preferences and quiet hours | Store per user; urgent warnings and check-ins bypass quiet hours |
 | Accessibility audit | Run axe and a screen-reader pass; keyboard paths for 3D (the search box is the accessible alternative) |
 | Post-trip summary | Low priority |
 

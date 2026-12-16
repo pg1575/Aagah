@@ -29,6 +29,8 @@ Tested on 16 December 2026 in headless Chromium (desktop and six emulated phones
 | Journey | Alternative routes | Partial | Depends on OSRM returning alternatives; the public demo often returns one |
 | Risk | Trip risk summary: worst finding, sources, confidence, limitations | Working (unit + tested) | New |
 | Trips | Save, refresh, delete | Working (unit) | |
+| Hindi | Whole interface except the staff page | Working (browser, iPhone SE) | Data, official warning text and messages to other phones stay as published |
+| Offline check-in | 'I'm OK' kept offline with its time, sent on reconnect | Working (browser) | |
 | Trips | Refresh offers itinerary changes for approval; earlier versions kept | Working (unit) | New |
 | Family links | View-only link, expiry, revocation | Working (unit) | New expiry; family sees the plan, warnings and check-in status, not live location |
 | Check-ins | Due → reminder push → grace → contacts emailed "missed check-in" → "checked in" follow-up | Working (unit) | Email goes to the log until SMTP is set up |

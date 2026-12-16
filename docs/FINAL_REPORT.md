@@ -76,6 +76,22 @@ Before launch, see `PRIVACY_AND_SECURITY.md`:
 
 Not deployed. The container builds and runs locally. Deployment steps and the credentials checklist are in `DEPLOYMENT_AND_OPERATIONS.md`, and sign-off items in `RELEASE_SIGN_OFF.md`.
 
+## Second round (16 December 2026, later)
+
+| Module | Change | Testing |
+|---|---|---|
+| Phones and tablets | Fixed overflow (forecast groups, month grid, admin tables), small tap targets, SOS bottom bar contrast | Six emulated devices × 12 pages: no overflow, no small targets (`web/e2e/devices.cjs`) |
+| Facilities | 158k OpenStreetMap facilities with address, hours, operator; fuel and toilets for journeys; junk police names cleaned; Google Places phone and hours on tap (key needed, nothing stored, no scraping) | Unit (5) + live Delhi SOS |
+| Search | Misspellings, sound-alikes, old names, Hindi script, states | Unit (15) |
+| Security | Rate limits, sign out on all devices, CSP, HSTS, retention | Unit (3) + browser (no CSP violations) |
+| Safety here | Per-place safety profile with source labels; moderated community reports | Unit (4) + browser end to end |
+| Hindi | Whole interface | Build, smoke test, Hindi screenshots on iPhone SE |
+| Notifications | Preferences and quiet hours; urgent items always through | Unit + browser |
+| Offline | "I'm OK" queued offline and sent on reconnect | Browser end to end |
+| Photos | Licence file complete: 7,435 of 7,543 | Shipped |
+
+Tests: 81 unit tests, 18 browser smoke checks, device layout run, all passing.
+
 ## Recommended next actions
 
 1. Licences and name: Open-Meteo plan, OSRM self-hosting, IMD and NDMA letters, trademark search.

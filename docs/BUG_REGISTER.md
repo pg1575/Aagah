@@ -30,12 +30,13 @@ Severity: **Blocker** (safety and trust), Major, Minor. Found on 16 December 202
 | B22 | No general rate limit, no sign-out everywhere, no CSP, no retention | Major | `0fdb0e0` |
 | B23 | Photo licence fetch failed with 414 on Indian-script file names | Minor | `53808f9` |
 | B24 | Warning box said "could not reach" while the first fetch was still loading | Minor | `a278688` |
+| B25 | Most page text was English only | Major | `d6e7d8e` (516 strings in Hindi) |
+| B26 | Settings checkboxes looked dead on slow connections (waited for the server) | Minor | `d6e7d8e` |
 
 ## Open
 
 | ID | Bug or gap | Severity | Notes |
 |---|---|---|---|
-| B-OPEN-2 | Most page text not translated to Hindi | Major | Strings into `strings.ts` |
 | B-OPEN-4 | Help points: OpenStreetMap has addresses for most hospitals but almost no phone numbers | Major | Phone and hours come from Google Places on tap once `GOOGLE_MAPS_API_KEY` is set; addresses can be wrong (a Delhi hospital with a Ghaziabad address seen); labelled unverified |
 | B-OPEN-5 | Public OSRM often returns a single route, so "lower-risk alternative" rarely appears | Minor | Self-hosted OSRM with alternatives |
 | B-OPEN-7 | Warning polygons can be coarse: a UP SDMA fog warning matched a Haryana point near the state border | Minor | Official polygon as issued; the finding shows the issuer's area text. Review with NDMA |
