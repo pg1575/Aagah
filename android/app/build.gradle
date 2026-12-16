@@ -1,0 +1,48 @@
+plugins { id 'com.android.application' }
+
+def host = project.property('aagahHost')
+
+android {
+    namespace 'in.aagah.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId project.property('aagahPackage')
+        minSdk 24
+        targetSdk 35
+        versionCode Integer.parseInt(project.property('aagahVersionCode'))
+        versionName project.property('aagahVersionName')
+        resValue 'string', 'host', host
+        resValue 'string', 'launch_url', "https://${host}/?source=android"
+        // Digital Asset Links: the app trusts the site; the site's /.well-known/assetlinks.json trusts the app
+        resValue 'string', 'asset_statements',
+            "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": { \\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${host}\\\" } }]"
+        manifestPlaceholders = [host: host]
+    }
+    signingConfigs {
+        // The upload key comes from environment variables, never from the repository.
+        upload {
+            def ks = System.getenv('AAGAH_KEYSTORE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('AAGAH_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('AAGAH_KEY_ALIAS') ?: 'upload'
+                keyPassword System.getenv('AAGAH_KEY_PASSWORD') ?: System.getenv('AAGAH_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('AAGAH_KEYSTORE')) signingConfig signingConfigs.upload
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Trusted Web Activity: the installed web app in full screen, verified against the site by Digital Asset Links
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

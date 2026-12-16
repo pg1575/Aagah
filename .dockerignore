@@ -1,0 +1,10 @@
+**/__pycache__
+**/.pytest_cache
+**/node_modules
+web/dist
+api/aagah_user.sqlite*
+api/vapid_private.pem
+api/tests
+data
+.env
+.git

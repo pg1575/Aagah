@@ -1,0 +1,16 @@
+# dependencies and builds
+web/node_modules/
+web/dist/
+**/__pycache__/
+**/.pytest_cache/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
+# secrets and user data: never commit
+.env
+*.jks
+*.keystore
+api/vapid_private.pem
+api/aagah_user.sqlite*
