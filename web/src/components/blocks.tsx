@@ -113,8 +113,9 @@ export function WarningsList({ alerts, empty, stale, failed }: { alerts: Alert[]
   if (failed) return <p className="alert-box soft" role="status">We could not load official warnings just now. This does not mean there are none: check the IMD Mausam or NDMA SACHET app.</p>
   const staleBox = stale ? (
     <p className="alert-box soft" role="status">
-      {stale.updated ? `Official warnings last updated ${fmtDateTime(new Date(stale.updated * 1000).toISOString())}. ` : ''}
-      We could not reach the NDMA warning service recently, so this list may be out of date or incomplete.
+      {stale.updated
+        ? `Official warnings last updated ${fmtDateTime(new Date(stale.updated * 1000).toISOString())}. We could not reach the NDMA warning service since then, so this list may be out of date or incomplete.`
+        : 'Official warnings are still loading or could not be reached, so this list may be incomplete. Check again in a minute.'}
     </p>) : null
   if (!alerts.length) return <>{staleBox ?? <p className="alert-box ok">{empty}</p>}</>
   return (

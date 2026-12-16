@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from . import ai, images, live
 from .auth import current_user
 from .config import settings
-from .db import AuditLog, CheckIn, Notification, Trip, User, now, session
+from .db import AuditLog, CheckIn, Notification, Report, Trip, User, now, session
 
 router = APIRouter(prefix='/api/admin')
 ROLES = {'super_admin', 'tech_ops', 'alert_ops', 'data_ops', 'support', 'moderator', 'auditor'}
@@ -53,6 +53,7 @@ def status(who: tuple[User, str] = Depends(staff)):
         trips_soon = s.scalar(select(func.count()).select_from(Trip).where(
             Trip.start > today, Trip.start <= today + dt.timedelta(days=16)))
         users = s.scalar(select(func.count()).select_from(User))
+        reports_pending = s.scalar(select(func.count()).select_from(Report).where(Report.status == 'pending'))
         log = s.scalars(select(AuditLog).order_by(AuditLog.created.desc()).limit(30)).all() \
             if role in CAN_SEE_AUDIT else []
         failure_rows = [{'when': f.updated.isoformat(), 'channel': f.channel, 'purpose': f.purpose,
@@ -75,6 +76,7 @@ def status(who: tuple[User, str] = Depends(staff)):
         'checkins': {'running': checkins.get('open', 0), 'due': checkins.get('due', 0),
                      'contacts_told': checkins.get('alerted', 0)},
         'trips': {'on_now': trips_on, 'starting_16_days': trips_soon}, 'users': users,
+        'reports_pending': reports_pending, 'can_moderate': role in {'super_admin', 'moderator', 'support', 'alert_ops'},
         'ai': {'enabled': ai.enabled(), 'model': settings.ai_model if ai.enabled() else None, **ai.USAGE},
         'images': {'licences_shipped': len(shipped), 'usable': sum(1 for v in shipped.values() if v)},
         'integrations': {'smtp': bool(settings.smtp_host), 'sms': settings.sms_provider or None,

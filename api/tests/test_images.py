@@ -38,7 +38,20 @@ def test_images_endpoint_maps_places_and_caches(client, monkeypatch):
         calls.append(files)
         return {f: images.parse(PAGE) for f in files}
     monkeypatch.setattr(images, '_fetch', fake_fetch)
+    monkeypatch.setattr(images, 'static_meta', lambda: {})          # test the live path, not the shipped file
     r = client.get('/api/images?ids=Q9141,Q0,notanid').json()['images']
     assert r['Q9141']['licence'] == 'CC BY-SA 3.0' and r['Q0'] is None and 'notanid' not in r
     client.get('/api/images?ids=Q9141')
     assert len(calls) == 1                      # second time from the database cache
+
+
+def test_shipped_licences_are_used_without_calling_commons(monkeypatch):
+    calls = []
+
+    async def fake_fetch(files):
+        calls.append(files)
+        return {}
+    monkeypatch.setattr(images, '_fetch', fake_fetch)
+    monkeypatch.setattr(images, 'static_meta', lambda: {'Shipped.jpg': {'url': 'https://x', 'licence': 'CC0'}})
+    got = asyncio.run(images.for_files(['Shipped.jpg']))
+    assert got['Shipped.jpg']['licence'] == 'CC0' and calls == []

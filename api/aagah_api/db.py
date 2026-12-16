@@ -153,6 +153,25 @@ class Notification(Base):
     updated: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
 
+class Report(Base):
+    """A traveller's report of a local problem. Hidden until a moderator publishes it; never shown as official."""
+    __tablename__ = 'reports'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey('users.id', ondelete='SET NULL'), index=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    lat: Mapped[float] = mapped_column()
+    lon: Mapped[float] = mapped_column()
+    place: Mapped[str | None] = mapped_column(String(200))
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default='pending', index=True)   # pending, published, verified, rejected
+    flags: Mapped[str] = mapped_column(String(120), default='')      # e.g. contains_phone, contains_email
+    note: Mapped[str] = mapped_column(Text, default='')              # moderator's note, shown with verified reports
+    created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+    reviewed: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewer: Mapped[str | None] = mapped_column(String(320))
+    expires: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+
+
 class AuditLog(Base):
     """What staff did in the operations page: who, which action, when."""
     __tablename__ = 'audit_log'

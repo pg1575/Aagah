@@ -490,3 +490,9 @@ html[data-lite='1'] *, html[data-lite='1'] *::before, html[data-lite='1'] *::aft
 .facility-actions { display: grid; gap: .35rem; justify-items: end; text-align: right; flex: none; }
 .facility .live { margin-top: .4rem; display: grid; gap: .3rem; justify-items: start; }
 .facility .live ul { margin: .2rem 0 0; padding-left: 1rem; }
+.safety-profile { display: grid; gap: 1rem; }
+.sp-block h3 { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-bottom: .4rem; }
+.src-tag { font-size: .72rem; font-weight: 700; padding: .05rem .45rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--surface-2); }
+.sp-near { list-style: none; padding: 0; margin: 0; display: grid; gap: .3rem; }
+.sp-near b { display: inline-block; min-width: 5.5rem; }
+textarea { width: 100%; font: inherit; padding: .5rem; border: 1px solid var(--field-line); border-radius: var(--radius); background: var(--field-bg); color: var(--ink); }

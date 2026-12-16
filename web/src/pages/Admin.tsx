@@ -16,7 +16,9 @@ type Status = {
   ai: { enabled: boolean; model: string | null; calls: number; errors: number; input_tokens: number; output_tokens: number }
   images: { licences_shipped: number; usable: number }; integrations: Record<string, string | boolean | null>
   audit: { when: string; actor: string; role: string; action: string; detail: string }[]
+  reports_pending: number; can_moderate: boolean
 }
+type Rep = { id: number; kind_label: string; text: string; place: string | null; created: string; flags: string[]; lat: number; lon: number }
 const STATUS_TEXT: Record<string, string> = { ok: 'Working', degraded: 'Degraded', down: 'Down', unknown: 'Not used yet' }
 
 export default function Admin() {
@@ -24,7 +26,10 @@ export default function Admin() {
   const [d, setD] = useState<Status | null>(null)
   const [err, setErr] = useState<unknown>(null)
   const [msg, setMsg] = useState<string | null>(null)
-  const load = useCallback(() => { api<Status>('/api/admin/status').then(setD).catch(setErr) }, [])
+  const [reps, setReps] = useState<Rep[]>([])
+  const load = useCallback(() => {
+    api<Status>('/api/admin/status').then((x) => { setD(x); if (x.can_moderate) api<{ reports: Rep[] }>('/api/admin/reports').then((r) => setReps(r.reports)).catch(() => undefined) }).catch(setErr)
+  }, [])
   useEffect(() => { if (user) load() }, [user, load])
   if (loading) return <Page><Loading /></Page>
   if (!user) return <Page narrow><p>Sign in with a staff account.</p><Link className="btn primary" to="/signin?next=/admin">Sign in</Link></Page>
@@ -83,8 +88,31 @@ export default function Admin() {
         <ul className="small">{Object.entries(d.integrations).map(([k, v]) => <li key={k}>{k.replace(/_/g, ' ')}: {v === true ? 'set up' : v === false || v == null ? 'not set up' : String(v)}</li>)}</ul>
       </section>
 
+      {d.can_moderate && <section className="section"><h2>Reports waiting for a moderator ({d.reports_pending})</h2>
+        {reps.length === 0 ? <p className="muted">None waiting.</p> : <ul className="findings">{reps.map((r) => <ReportRow key={r.id} r={r} done={load} />)}</ul>}
+      </section>}
+
       {d.audit.length > 0 && <section className="section"><h2>Audit log</h2>
         <ul className="small">{d.audit.map((a, i) => <li key={i}>{fmtDateTime(a.when)} · {a.actor} ({a.role}) · {a.action} · {a.detail}</li>)}</ul></section>}
     </Page>
+  )
+}
+
+function ReportRow({ r, done }: { r: Rep; done: () => void }) {
+  const [note, setNote] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  async function act(action: string) {
+    try { await api(`/api/admin/reports/${r.id}`, { method: 'POST', json: { action, note } }); done() } catch (e) { setErr(e instanceof Error ? e.message : 'Failed') }
+  }
+  return (
+    <li className="finding moderate">
+      <b>{r.kind_label}</b> <span className="small muted">{r.place ?? `${r.lat.toFixed(3)}, ${r.lon.toFixed(3)}`} · {fmtDateTime(r.created)}</span>
+      {r.flags.length > 0 && <span className="sev high"> Contains {r.flags.map((f) => f.replace('contains_', '')).join(' and ')}</span>}
+      <p className="small">{r.text}</p>
+      <input type="text" placeholder="Note (shown with verified reports)" value={note} onChange={(e) => setNote(e.target.value)} style={{ width: '100%' }} />
+      {err && <p className="small" style={{ color: 'var(--red-ink)' }}>{err}</p>}
+      <div className="actions"><button className="btn small" onClick={() => act('publish')}>Publish as community report</button>
+        <button className="btn small" onClick={() => act('verify')}>Verified by Aagah</button><button className="linkbtn" onClick={() => act('reject')}>Reject</button></div>
+    </li>
   )
 }

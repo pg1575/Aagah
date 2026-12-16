@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { api, type AlertsResponse, type DestinationData, type Forecast } from '../lib/api'
+import { api, type DestinationData, type Forecast } from '../lib/api'
 import { useApp } from '../lib/app'
 import { KIND_LABEL, metres, weekIndex, weekLabel } from '../lib/format'
 import { ErrorBox, Loading, Page } from '../components/Layout'
 import { CompactScene } from '../components/CompactScene'
-import { ForecastRow, HelpList, MonthGrid, Photo, PlaceGrid, WarningsList, YearStrips } from '../components/blocks'
+import { ForecastRow, HelpList, MonthGrid, Photo, PlaceGrid, YearStrips } from '../components/blocks'
 import { useImages } from '../lib/images'
+import { SafetyProfile } from '../components/SafetyProfile'
 import { MapView } from '../components/MapView'
 
 export default function Destination() {
@@ -17,7 +18,6 @@ export default function Destination() {
   const [data, setData] = useState<DestinationData | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [forecast, setForecast] = useState<Forecast | null | 'off'>(null)
-  const [alerts, setAlerts] = useState<AlertsResponse | null | 'failed'>(null)
   const [boundary, setBoundary] = useState<GeoJSON.Feature | null>(null)
 
   const load = useCallback(() => {
@@ -31,7 +31,6 @@ export default function Destination() {
     if (!data) return
     const { lat, lon } = data.spot
     api<Forecast>(`/api/forecast?lat=${lat}&lon=${lon}`).then(setForecast).catch(() => setForecast('off'))
-    api<AlertsResponse>(`/api/alerts?lat=${lat}&lon=${lon}`).then(setAlerts).catch(() => setAlerts('failed'))
     api<GeoJSON.Feature>(`/api/boundary?lat=${lat}&lon=${lon}`).then(setBoundary).catch(() => setBoundary(null))
   }, [data])
 
@@ -91,8 +90,8 @@ export default function Destination() {
       </section>
 
       <section className="section">
-        <h2>{t('warnings_now')}</h2>
-        {alerts === null ? <div className="skeleton" style={{ height: 60, marginTop: 8 }} /> : <WarningsList alerts={alerts === 'failed' ? [] : alerts.alerts} failed={alerts === 'failed'} stale={alerts !== 'failed' && alerts.stale ? alerts : null} empty={t('no_warnings')} />}
+        <h2>{t('safety_here')}</h2>
+        <div style={{ marginTop: '.6rem' }}><SafetyProfile lat={s.lat} lon={s.lon} cell={s.cell} elevation={s.elevation} place={`${s.name}, ${s.district}`} /></div>
       </section>
 
       <section className="section">
