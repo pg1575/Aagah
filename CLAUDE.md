@@ -12,6 +12,8 @@ Owner: pg1575. Users are Indian travellers; the UI is English and Hindi.
   - `climate.py` weekly rain/heat/cold per 0.25° grid cell, month scores, trip signals
   - `geo.py` PINs, places, help points (OpenStreetMap + Wikidata + GeoNames), search (FTS5)
   - `live.py` Open-Meteo forecast, NDMA SACHET CAP warnings, OSRM routes
+  - `journey.py` journey check: route stretches, forecast at arrival hour, warnings, climate, fuel/hospitals
+    along the route (`POST /api/journey`; method in docs/RISK_METHODOLOGY.md)
   - `planner.py` rules planner (`make_plan`); `ai.py` Claude planner and trip assistant (off without a key)
   - `auth.py` Google, email link, phone OTP (`sms.py`, MSG91); `trips.py`, `safety.py`, `push.py`
   - `shop.py` + `kit/` Instamart MCP client: matching, cart, checkout (Cash or UPI), new addresses
@@ -19,7 +21,7 @@ Owner: pg1575. Users are Indian travellers; the UI is English and Hindi.
 - `web/` Vite 6, React 19, TypeScript, react-router 7, three.js (3D India), MapLibre, PWA (vite-plugin-pwa injectManifest)
   - `src/three/MonsoonScene.ts` the 3D scene (InstancedMesh columns, night/day looks, context-loss recovery)
   - `src/components/MonsoonHero.tsx` home hero; `CompactScene.tsx` close-up on place pages; `MapView.tsx`
-  - `src/pages/*` Home, Destination, Explore, Plan, Trips, Trip, Kit, Shared, Sos, Alerts, Account, About
+  - `src/pages/*` Home, Destination, Explore, Plan, Journey, Trips, Trip, Kit, Shared, Sos, Alerts, Account, About
   - `src/styles.css` all styles; light theme in `:root`, dark in `:root[data-theme='dark']` (colour tokens only)
   - `src/lib/strings.ts` English and Hindi strings; `lib/app.tsx` user, language, theme, battery-light mode
 - `stub_server/` local stand-in for Swiggy's Instamart MCP (not Swiggy). Includes UPI and create_address.
@@ -32,7 +34,7 @@ Owner: pg1575. Users are Indian travellers; the UI is English and Hindi.
 cd web && npm ci && npm run build          # the API serves web/dist
 cd api && python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 cd api && uvicorn aagah_api.main:app --port 8000      # http://localhost:8000
-cd api && pytest -q                         # 33 tests; live services replaced by fixtures in api/tests/fixtures
+cd api && pytest -q                         # 38 tests; live services replaced by fixtures in api/tests/fixtures
 python -m stub_server.instamart_stub        # from repo root, for the trip kit (http://127.0.0.1:8765)
 cd web && npm run dev                       # http://localhost:5173, proxies /api to :8000
 ```
@@ -71,3 +73,5 @@ Open issues:
 Not live yet (needs the owner's accounts): hosting with HTTPS and a domain, Google OAuth client, SMTP,
 MSG91 + DLT templates, Anthropic API key, Swiggy Builders Club approval and official logo, Google Play account
 and upload key, commercial terms for IMD data and Open-Meteo, a self-hosted OSRM.
+
+Docs: `docs/` holds the audit, research, risk methodology and roadmap (`IMPLEMENTATION_ROADMAP.md` is the order of work).

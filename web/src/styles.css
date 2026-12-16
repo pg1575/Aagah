@@ -148,7 +148,7 @@ main.page.narrow { max-width: 46rem; }
 
 label.field, .field { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
 .field > span, .field > legend { font-weight: 600; font-size: .98rem; }
-input[type=text], input[type=email], input[type=tel], input[type=number], input[type=date], input[type=search], input:not([type]), select, textarea {
+input[type=text], input[type=email], input[type=tel], input[type=number], input[type=date], input[type=time], input[type=search], input:not([type]), select, textarea {
   font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--field-line); border-radius: var(--radius); padding: .6rem .75rem; width: 100%; min-height: 44px; }
 textarea { min-height: 80px; resize: vertical; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -425,3 +425,14 @@ html[data-lite='1'] *, html[data-lite='1'] *::before, html[data-lite='1'] *::aft
    against a WebGL canvas that redraws every frame and can show the canvas white for a moment. */
 .topbar.over-hero { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .hero canvas.scene { isolation: isolate; }
+
+/* Journey check */
+.alert-box.warn { border-left-color: var(--amber); background: var(--amber-tint); }
+.stretches { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.stretch { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: var(--radius); padding: .7rem .9rem; }
+.stretch.medium { border-left-color: var(--amber); }
+.stretch.high { border-left-color: var(--red); }
+.stretch-head { display: flex; gap: .7rem; align-items: baseline; flex-wrap: wrap; }
+.stretch-time { font-weight: 800; font-size: 1.15rem; min-width: 3.2rem; }
+.findings { margin: .45rem 0 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
+.findings li.high::marker { color: var(--red-ink); } .findings li.medium::marker { color: var(--amber-ink); }

@@ -13,8 +13,12 @@ const LOOK = {
   dark: { style: 'https://tiles.openfreemap.org/styles/dark', outline: '#8aa39b', accent: '#3fbf7f', casing: '#06131a', text: '#e8f1ee', halo: '#06131a', place: '#64aef0', help: '#ff8f86' },
 }
 
-export function MapView({ center, points = [], route, boundary, zoom = 9, height = 360 }: {
+export interface MapSegment { line: number[][]; level: string }
+
+export function MapView({ center, points = [], route, boundary, zoom = 9, height = 360, segments }: {
   center: { lat: number; lon: number }; points?: MapPoint[]; route?: number[][] | null; boundary?: GeoJSON.Feature | null
+  /** stretches of the route coloured by risk level */
+  segments?: MapSegment[]
   zoom?: number; height?: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -62,6 +66,18 @@ export function MapView({ center, points = [], route, boundary, zoom = 9, height
           route.forEach((c) => b.extend(c as [number, number]))
           map.fitBounds(b, { padding: 40, duration: 0 })
         }
+        if (segments && segments.length) {
+          map.addSource('segs', { type: 'geojson', data: { type: 'FeatureCollection', features: segments.map((g) => ({
+            type: 'Feature', properties: { level: g.level }, geometry: { type: 'LineString', coordinates: g.line } })) } })
+          map.addLayer({ id: 'segs-case', type: 'line', source: 'segs', paint: { 'line-color': look.casing, 'line-width': 8 } })
+          map.addLayer({ id: 'segs-line', type: 'line', source: 'segs', paint: { 'line-width': 5,
+            'line-color': ['match', ['get', 'level'], 'high', look.help, 'medium', '#e8a317', look.accent] } })
+          if (!route) {
+            const b = new maplibregl.LngLatBounds()
+            segments.forEach((g) => g.line.forEach((c) => b.extend(c as [number, number])))
+            map.fitBounds(b, { padding: 40, duration: 0 })
+          }
+        }
         map.addSource('pts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
         map.addLayer({ id: 'pts', type: 'circle', source: 'pts', paint: {
           'circle-radius': ['match', ['get', 'kind'], 'dest', 9, 'stop', 7, 5],
@@ -74,7 +90,7 @@ export function MapView({ center, points = [], route, boundary, zoom = 9, height
     }).catch(() => setError(true))
     return () => { cancelled = true; map?.remove(); mapRef.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show, center.lat, center.lon, route, boundary, theme])
+  }, [show, center.lat, center.lon, route, boundary, theme, segments])
 
   useEffect(() => { if (mapRef.current?.isStyleLoaded()) setPoints(mapRef.current, points) }, [points])
 

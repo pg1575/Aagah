@@ -193,7 +193,7 @@ def osm_help() -> pd.DataFrame:
             name = txt(r.name_en) or txt(r.name)
             if not name and kind in ('clinic', 'pharmacy'):
                 continue                       # an unnamed clinic is no use to a traveller
-            name = name or {'hospital': 'Hospital', 'police': 'Police station', 'fire': 'Fire station'}[kind]
+            name = name or {'hospital': 'Hospital', 'police': 'Police station', 'fire': 'Fire station', 'fuel': 'Fuel station'}[kind]
             try:
                 g = wkb.loads(r.geom)
             except Exception:  # noqa: BLE001
@@ -213,7 +213,7 @@ def osm_help() -> pd.DataFrame:
 
     def poi_kind(r):
         a = txt(r.amenity).lower()
-        return {'police': 'police', 'fire_station': 'fire'}.get(a)
+        return {'police': 'police', 'fire_station': 'fire', 'fuel': 'fuel'}.get(a)
 
     take(OSM_DIR / 'health.parquet', health_kind, ['amenity', 'healthcare'])
     take(OSM_DIR / 'poi.parquet', poi_kind, ['amenity'])

@@ -10,6 +10,7 @@ import Home from './pages/Home'
 const Destination = lazy(() => import('./pages/Destination'))
 const Explore = lazy(() => import('./pages/Explore'))
 const Plan = lazy(() => import('./pages/Plan'))
+const Journey = lazy(() => import('./pages/Journey'))
 const Trips = lazy(() => import('./pages/Trips'))
 const Trip = lazy(() => import('./pages/Trip'))
 const Kit = lazy(() => import('./pages/Kit'))
@@ -32,6 +33,7 @@ const router = createBrowserRouter([
   { path: '/p/:qid', element: s(<Destination />) },
   { path: '/explore', element: s(<Explore />) },
   { path: '/plan', element: s(<Plan />) },
+  { path: '/journey', element: s(<Journey />) },
   { path: '/trips', element: s(<Trips />) },
   { path: '/trips/:id', element: s(<Trip />) },
   { path: '/trips/:id/kit', element: s(<Kit />) },

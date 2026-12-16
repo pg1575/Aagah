@@ -36,6 +36,7 @@ export function TopBar({ overHero = false }: { overHero?: boolean }) {
       <nav className="topnav" aria-label="Main">
         <NavLink to="/explore">{t('nav_explore')}</NavLink>
         <NavLink to="/plan">{t('nav_plan')}</NavLink>
+        <NavLink to="/journey">{t('nav_journey')}</NavLink>
         <NavLink to="/trips">{t('nav_trips')}</NavLink>
         <NavLink to="/alerts">{t('nav_alerts')}</NavLink>
         <NavLink to={user ? '/account' : '/signin'}>{user ? t('nav_account') : t('nav_signin')}</NavLink>

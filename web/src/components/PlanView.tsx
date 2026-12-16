@@ -101,8 +101,13 @@ export function RouteView({ plan }: { plan: Plan }) {
     return <p className="muted">{plan.origin ? 'Road routing is only for trips by road.' : 'Add where you are starting from to check the road route.'}</p>
   }
   const top = Math.max(...r.samples.map((x) => x.elevation ?? 0))
+  const q = plan.request
   return (
     <>
+      {q.origin && <p className="alert-box soft" style={{ marginTop: 0 }}>
+        See this drive hour by hour, with the forecast at the time you reach each stretch, official warnings, and
+        hospitals and fuel on the way. <Link to={`/journey?from=${encodeURIComponent(q.origin)}&to=${encodeURIComponent(q.destination)}&date=${q.start}`}>Open the journey check</Link>
+      </p>}
       <dl className="facts">
         <div><dt>Distance</dt><dd>{Math.round(r.distance_km).toLocaleString('en-IN')} km</dd></div>
         <div><dt>Driving time</dt><dd>about {r.duration_h.toFixed(1)} h</dd></div>
