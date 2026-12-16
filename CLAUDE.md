@@ -78,9 +78,14 @@ Added in December 2026 (see docs/PROJECT_AUDIT.md): journey risk at arrival time
 freshness and cancel handling, check-in reminder and grace period, delivery log, expiring family links, honest SOS,
 itinerary change proposals, Commons photos, /admin.
 
-Open issues (full list in docs/BUG_REGISTER.md):
-- Fuzzy search, full Hindi interface, general rate limiting, facility verification, licence file for photos
-  (`data/build/fetch_image_licences.py`; Commons rate-limits shared IPs).
+Also added: forgiving search (`fuzzy.py`), full Hindi interface, facilities with addresses (`facilities.py`,
+`facilities.sqlite`; Google Places phone/hours on tap with `GOOGLE_MAPS_API_KEY`), safety profile and moderated
+reports (`reports.py`), rate limits/CSP/retention (`security.py`), notification preferences and quiet hours,
+offline "I'm OK" queue, photo licences shipped (7,435 usable). Layout check: `node web/e2e/devices.cjs`.
+
+Open issues (full list in docs/BUG_REGISTER.md and docs/MISSING_FEATURES.md):
+- Staff tool to mark facilities verified; staff advisories; more hazard sources (INCOIS, USGS/NCS, CPCB);
+  accessibility audit; real-device testing (push, GPS, background).
 - The 3D home map flashed white in Chrome (graphics context dropped, then rebuilt). Root cause: `webglOK()` in
   `MonsoonHero.tsx` opened a new WebGL context on every render (every hover move and week tick); Chrome keeps
   about 16 and drops the oldest, often the map's ("Too many active WebGL contexts" in the console). Now checked
