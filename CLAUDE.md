@@ -61,10 +61,11 @@ scripted stand-in only), trips, family links, check-ins, SOS with ~129k OpenStre
 push, trip kit with UPI and new addresses (against the stub only), phone/Google/email sign-in, Hindi, Android TWA.
 
 Open issues:
-- The 3D home map flashed white on a Retina Mac in Chrome (graphics context dropped, then restored). Fix in
-  commit e0c1ea0: no multisampling on high-DPI screens, drawing buffer capped at ~5 MP, rebuild at 1x after a
-  drop, flat map after 4 drops. Not yet confirmed on the owner's Mac; if it persists, read the console for
-  "Context Lost" / "Aagah:" lines.
+- The 3D home map flashed white in Chrome (graphics context dropped, then rebuilt). Root cause: `webglOK()` in
+  `MonsoonHero.tsx` opened a new WebGL context on every render (every hover move and week tick); Chrome keeps
+  about 16 and drops the oldest, often the map's ("Too many active WebGL contexts" in the console). Now checked
+  once and the test context freed. e0c1ea0's memory limits stay as a safeguard. Never create WebGL contexts in
+  render paths. Not yet confirmed on the owner's Mac.
 - Swiggy's real `get_payment_options`, `check_payment_status` and `create_address` argument names are guessed
   from the stub; verify against Swiggy's tool schemas in staging.
 

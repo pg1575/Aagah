@@ -29,11 +29,19 @@ function loadNames() {
   return namesCache
 }
 
+// Checked once per page load. Each check opens a WebGL context, and Chrome keeps only about 16 before it drops
+// the oldest, which can be the 3D map's own (the white flash). So never call this per render, and free the
+// test context straight away.
+let webglCache: boolean | null = null
 function webglOK(): boolean {
+  if (webglCache != null) return webglCache
   try {
     const c = document.createElement('canvas')
-    return Boolean(c.getContext('webgl2') || c.getContext('webgl'))
-  } catch { return false }
+    const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    webglCache = Boolean(gl)
+  } catch { webglCache = false }
+  return webglCache
 }
 
 function drawFlat(canvas: HTMLCanvasElement, d: SceneData, metric: Metric, week: number, focus: number | null, theme: Theme) {
@@ -72,7 +80,8 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
   const [picked, setPicked] = useState<Spot | null>(null)
   const [failed, setFailed] = useState(false)
   const reduced = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
-  const use3d = !lite && !failed && webglOK()
+  const [hasWebgl] = useState(webglOK)
+  const use3d = !lite && !failed && hasWebgl
 
   useEffect(() => {
     loadSceneData().then(setData).catch(() => setFailed(true))
