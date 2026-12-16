@@ -19,6 +19,7 @@ const Alerts = lazy(() => import('./pages/Alerts'))
 const Account = lazy(() => import('./pages/Account'))
 const SignIn = lazy(() => import('./pages/Account').then((m) => ({ default: m.SignIn })))
 const About = lazy(() => import('./pages/About'))
+const Admin = lazy(() => import('./pages/Admin'))
 
 function NotFound() {
   return <Page title="Not found" narrow><h1>Page not found</h1><p style={{ marginTop: '.6rem' }}>That page does not exist. <Link to="/">Go home</Link> or <Link to="/sos">open SOS</Link>.</p></Page>
@@ -41,6 +42,7 @@ const router = createBrowserRouter([
   { path: '/signin', element: s(<SignIn />) },
   { path: '/account', element: s(<Account />) },
   { path: '/about', element: s(<About />) },
+  { path: '/admin', element: s(<Admin />) },
   { path: '*', element: <NotFound /> },
 ])
 

@@ -144,3 +144,21 @@ def test_worst_finding_is_never_averaged_away():
 def test_departure_is_never_in_the_past():
     d = planner._departure(dt.date.today(), 0)
     assert d >= dt.datetime.now(IST)
+
+
+def test_operations_page_is_for_staff_only(signed_in, client, monkeypatch):
+    from aagah_api.config import settings
+    me = signed_in.get('/api/me').json()['user']['email']
+    assert signed_in.get('/api/admin/status').status_code == 404          # not staff: the page does not exist
+    monkeypatch.setattr(settings, 'admin_emails', f'{me}:auditor')
+    r = signed_in.get('/api/admin/status').json()
+    assert r['you']['role'] == 'auditor' and {s['key'] for s in r['sources']} >= {'sachet', 'open_meteo', 'osrm'}
+    assert signed_in.post('/api/admin/refresh-warnings').status_code == 403  # auditors only read
+    monkeypatch.setattr(settings, 'admin_emails', f'{me}:alert_ops')
+
+    async def fake_refresh():
+        return 0
+    monkeypatch.setattr(live.STORE, 'refresh', fake_refresh)
+    assert signed_in.post('/api/admin/refresh-warnings').status_code == 200
+    monkeypatch.setattr(settings, 'admin_emails', f'{me}:super_admin')
+    assert signed_in.get('/api/admin/status').json()['audit'][0]['action'] == 'refresh_warnings'

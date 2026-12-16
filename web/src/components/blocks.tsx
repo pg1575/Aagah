@@ -1,6 +1,8 @@
 // Building blocks for destination, plan and trip pages.
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { Alert, Finding, ForecastDay, MonthRow, Place, RiskSummary, Severity, Weeks, HelpPoint } from '../lib/api'
+import type { Alert, Finding, ForecastDay, ImageMeta, MonthRow, Place, RiskSummary, Severity, Weeks, HelpPoint } from '../lib/api'
+import { useImages } from '../lib/images'
 import { useApp } from '../lib/app'
 import { MONTHS, fmtDate, fmtDateTime, KIND_LABEL, HELP_LABEL, weekIndex, weekLabel } from '../lib/format'
 
@@ -187,11 +189,29 @@ export function RiskSummaryBox({ risk }: { risk: RiskSummary }) {
   )
 }
 
+export function Photo({ img, alt, hero = false }: { img: ImageMeta; alt: string; hero?: boolean }) {
+  const [broken, setBroken] = useState(false)
+  if (broken) return null
+  return (
+    <figure className={hero ? 'photo hero-photo' : 'photo'}>
+      <img src={hero ? img.hero : img.url} alt={alt} loading={hero ? 'eager' : 'lazy'} decoding="async"
+        width={img.width} height={img.height} onError={() => setBroken(true)} />
+      <figcaption>
+        <a href={img.page} target="_blank" rel="noreferrer" title={img.credit}>Photo: {img.artist}</a>
+        {', '}{img.licence_url ? <a href={img.licence_url} target="_blank" rel="noreferrer license">{img.licence}</a> : img.licence}, Wikimedia Commons
+      </figcaption>
+    </figure>
+  )
+}
+
 export function PlaceGrid({ places, showDistance = true }: { places: Place[]; showDistance?: boolean }) {
+  const imgs = useImages(places.map((p) => (p.image ? p.id : null)))
   return (
     <div className="places">
       {places.map((p) => (
-        <Link key={p.id} to={`/p/${p.id}`} className="place">
+        <div key={p.id} className={`place-wrap${imgs[p.id] ? ' has-photo' : ''}`}>
+        {imgs[p.id] && <Photo img={imgs[p.id]!} alt={`${p.name}, ${p.district}`} />}
+        <Link to={`/p/${p.id}`} className="place">
           <span className="kind">{KIND_LABEL[p.kind] ?? p.kind}</span>
           <span className="name">{p.name}</span>
           {p.heritage?.includes('World Heritage') && <span className="unesco">UNESCO World Heritage</span>}
@@ -201,6 +221,7 @@ export function PlaceGrid({ places, showDistance = true }: { places: Place[]; sh
             {p.best_months?.length ? `Best: ${p.best_months.slice(0, 4).join(', ')}` : p.elevation ? `${Math.round(p.elevation)} m` : ''}
           </span>
         </Link>
+        </div>
       ))}
     </div>
   )

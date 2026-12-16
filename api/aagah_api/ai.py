@@ -89,6 +89,10 @@ def _limit(request: Request) -> None:
     _used[key] = recent + [t]
 
 
+# usage since the server started, for the operations page (cost = tokens x the model's price)
+USAGE = {'calls': 0, 'errors': 0, 'input_tokens': 0, 'output_tokens': 0, 'since': time.time()}
+
+
 async def claude(messages: list[dict], system: str, tools: list[dict] | None = None,
                  tool_choice: dict | None = None, max_tokens: int = 900) -> dict:
     """One call to the Messages API. Kept as a single function so tests can replace it."""
@@ -99,10 +103,16 @@ async def claude(messages: list[dict], system: str, tools: list[dict] | None = N
         body['tool_choice'] = tool_choice
     r = await live.http().post(f'{settings.ai_url}/v1/messages', json=body, timeout=60, headers={
         'x-api-key': settings.anthropic_api_key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
+    USAGE['calls'] += 1
     if r.status_code != 200:
+        USAGE['errors'] += 1
         log.error('Claude API %s: %s', r.status_code, r.text[:300])
         raise HTTPException(503, 'The AI planner is not available right now. The form below still works.')
-    return r.json()
+    j = r.json()
+    u = j.get('usage') or {}
+    USAGE['input_tokens'] += int(u.get('input_tokens') or 0)
+    USAGE['output_tokens'] += int(u.get('output_tokens') or 0)
+    return j
 
 
 def _text(resp: dict) -> str:

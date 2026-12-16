@@ -5,7 +5,8 @@ import { useApp } from '../lib/app'
 import { KIND_LABEL, metres, weekIndex, weekLabel } from '../lib/format'
 import { ErrorBox, Loading, Page } from '../components/Layout'
 import { CompactScene } from '../components/CompactScene'
-import { ForecastRow, HelpList, MonthGrid, PlaceGrid, WarningsList, YearStrips } from '../components/blocks'
+import { ForecastRow, HelpList, MonthGrid, Photo, PlaceGrid, WarningsList, YearStrips } from '../components/blocks'
+import { useImages } from '../lib/images'
 import { MapView } from '../components/MapView'
 
 export default function Destination() {
@@ -34,6 +35,7 @@ export default function Destination() {
     api<GeoJSON.Feature>(`/api/boundary?lat=${lat}&lon=${lon}`).then(setBoundary).catch(() => setBoundary(null))
   }, [data])
 
+  const heroImg = useImages([data?.place?.image ? data.place.id : null])[data?.place?.id ?? '']
   const week = weekIndex(new Date())
   const points = useMemo(() => data ? [
     { lat: data.spot.lat, lon: data.spot.lon, label: data.spot.name, kind: 'dest' as const },
@@ -48,6 +50,7 @@ export default function Destination() {
 
   return (
     <Page title={s.name}>
+      {heroImg && data.place && <Photo img={heroImg} alt={`${data.place.name}, ${s.district}, ${s.state}`} hero />}
       <div className="dest-head">
         <div>
           <p className="where">{data.place ? `${KIND_LABEL[data.place.kind] ?? 'Place'} · ` : ''}PIN {s.pin}{data.offices.length ? `, ${data.offices.slice(0, 3).join(', ')}` : ''}</p>

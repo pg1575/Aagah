@@ -153,6 +153,25 @@ class Notification(Base):
     updated: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
 
+class AuditLog(Base):
+    """What staff did in the operations page: who, which action, when."""
+    __tablename__ = 'audit_log'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actor: Mapped[str] = mapped_column(String(320))
+    role: Mapped[str] = mapped_column(String(32))
+    action: Mapped[str] = mapped_column(String(64))
+    detail: Mapped[str] = mapped_column(Text, default='')
+    created: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ImageMeta(Base):
+    """Licence and credit for a Wikimedia Commons file, so pages do not ask Commons each time."""
+    __tablename__ = 'image_meta'
+    file: Mapped[str] = mapped_column(String(300), primary_key=True)
+    data: Mapped[dict | None] = mapped_column(JSON)          # None: no usable free image
+    fetched: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 engine = create_engine(settings.database_url, future=True,
                        connect_args={'check_same_thread': False} if settings.database_url.startswith('sqlite') else {})
 

@@ -121,3 +121,7 @@ export interface CheckIn {
   id: number; trip_id: number | null; note: string; due: string; status: 'open' | 'due' | 'alerted' | 'done' | 'cancelled'
   lat: number | null; lon: number | null; closed: string | null; grace_minutes: number; escalate_at: string; reminded: string | null; escalated: string | null
 }
+export interface ImageMeta {
+  url: string; hero: string; width: number; height: number; page: string; licence: string; licence_url: string | null
+  artist: string; credit: string; source: string
+}

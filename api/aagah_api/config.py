@@ -64,6 +64,19 @@ class Settings:
     android_package: str = field(default_factory=lambda: os.environ.get('ANDROID_PACKAGE', 'in.aagah.app'))
     android_cert_sha256: str = field(default_factory=lambda: os.environ.get('ANDROID_CERT_SHA256', ''))
 
+    # Operations page: comma-separated email:role pairs, e.g. "ops@example.com:super_admin,a@example.com:auditor".
+    # Roles: super_admin, tech_ops, alert_ops, data_ops, support, moderator, auditor.
+    admin_emails: str = field(default_factory=lambda: os.environ.get('AAGAH_ADMIN_EMAILS', ''))
+
+    @property
+    def admins(self) -> dict[str, str]:
+        out = {}
+        for pair in self.admin_emails.split(','):
+            if ':' in pair:
+                email, role = pair.rsplit(':', 1)
+                out[email.strip().lower()] = role.strip()
+        return out
+
     @property
     def instamart_test_mode(self) -> bool:
         return '127.0.0.1' in self.instamart_mcp_url or 'localhost' in self.instamart_mcp_url
