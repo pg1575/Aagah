@@ -12,8 +12,8 @@ approval, licence or partner.
 - Needs: road closure and traffic feeds (NHAI, state traffic police): no public API found yet; adapter only.
 
 ## Warnings (§5, §8)
-- Build: persistent alert store with status (active/expired/cancelled/updated), revision history, retrieval
-  time, original severity untouched; alert centre filters (state, hazard, severity, source, status).
+- Done (Dec 2026): persistent alert log with status, revision chain, first/last seen, original severity untouched;
+  alert centre filters; source registry and health page. Still to do: filter by source once there is more than one.
 - Build: source adapters registry; SACHET live. Candidate extra sources to verify: NCS earthquakes, CWC flood
   forecasts, CPCB AQI, INCOIS ocean alerts. Each needs its access and licence checked (`OFFICIAL_DATA_SOURCES.md`).
 

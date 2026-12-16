@@ -6,7 +6,7 @@ import datetime as dt
 import numpy as np
 from fastapi import APIRouter, HTTPException, Query
 
-from . import climate, geo, live, planner
+from . import alertlog, climate, geo, live, planner, sources
 
 router = APIRouter(prefix='/api')
 
@@ -108,6 +108,41 @@ async def alerts(lat: float | None = Query(None, ge=6, le=38), lon: float | None
     items = live.STORE.at(lat, lon) if lat is not None and lon is not None else live.STORE.active()
     return {'alerts': [a.public(with_shape=shapes) for a in items[:limit]], 'updated': live.STORE.updated,
             'source': 'NDMA SACHET (Common Alerting Protocol)'}
+
+
+@router.get('/alerts/history')
+def alerts_history(status: str | None = Query(None, pattern='^(all|active|updated|cancelled|expired|exercise)$'),
+                   severity: list[str] | None = Query(None), event: str | None = None, sender: str | None = None,
+                   q: str | None = Query(None, max_length=80), days: int = Query(7, ge=1, le=90),
+                   lat: float | None = Query(None, ge=6, le=38), lon: float | None = Query(None, ge=66, le=100),
+                   limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+    """Every warning seen in the last N days, with its lifecycle status, filters and counts."""
+    out = alertlog.search(status=status, severity=severity, event=event, sender=sender, q=q, days=days,
+                          lat=lat, lon=lon, limit=limit, offset=offset)
+    out['updated'] = live.STORE.updated
+    out['source'] = 'NDMA SACHET (Common Alerting Protocol)'
+    return out
+
+
+@router.get('/alerts/{ident}')
+def alert_detail(ident: str):
+    a = alertlog.get(ident[:40])
+    if a is None:
+        live_a = live.STORE.alerts.get(ident)
+        if live_a is None:
+            raise HTTPException(404, 'We have no record of that warning.')
+        a = {**live_a.public(), 'status': 'active', 'chain': []}
+    held = live.STORE.alerts.get(ident)
+    a['polygons'] = held.public(with_shape=True)['polygons'] if held else []
+    a['source'] = 'NDMA SACHET (Common Alerting Protocol)'
+    a['source_url'] = f'https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier={ident}' if ident.isdigit() else None
+    return a
+
+
+@router.get('/sources')
+def data_sources():
+    """Which outside sources Aagah uses and whether they have been answering since the server started."""
+    return {'sources': sources.snapshot(), 'warnings_updated': live.STORE.updated or None}
 
 
 @router.get('/route')

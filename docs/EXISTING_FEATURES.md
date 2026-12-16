@@ -6,7 +6,7 @@ Status key: **Verified** (fully working and tested), **Partial**, **UI only**, *
 
 | # | Area | Feature | Status | How checked | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Home | 3D India of weekly climate (rain, heavy rain, 40 °C, cold nights), play/scrub year, hover, tap, fly-to | Verified | T | Context-loss recovery added; white flashes on a Retina Mac reported, fix not yet confirmed on that Mac |
+| 1 | Home | 3D India of weekly climate (rain, heavy rain, 40 °C, cold nights), play/scrub year, hover, tap, fly-to | Verified | T | Context-loss recovery, last frame kept, redraw after resize, tooltip kept mounted, flat-map switch, `?debug3d` panel. The owner's Mac had never rebuilt the web app (see run-local.sh); white flashes not yet re-checked there |
 | 2 | Home | Flat 2D fallback (battery-light or no WebGL) | Verified | T | |
 | 3 | Search | PIN, town (155k post offices), district, 18k places; English; FTS prefix search | Verified | T | Hindi script search only where Wikidata has Hindi labels; no fuzzy/misspelling search |
 | 4 | Place page | 52-week strips, best months, 16-day forecast, warnings in force, map with district outline, places and help nearby, 3D close-up | Verified | T | Forecast lacks source/time/uncertainty labels |
@@ -24,7 +24,7 @@ Status key: **Verified** (fully working and tested), **Partial**, **UI only**, *
 | 16 | Safety | Check-in timer, overdue email to contacts, "checked in safely" follow-up | Partial | T | No reminder before escalation; email only |
 | 17 | Safety | SOS: call 112, share location by WhatsApp/SMS, email contacts, nearest help, emergency numbers | Verified | T | Emails need SMTP; no copyable message or last-known-location time |
 | 18 | Safety | Help directory: ~129k OSM hospitals, clinics, pharmacies, police, fire + Wikidata/GeoNames | Verified | T | No phone numbers, hours or verification dates |
-| 19 | Warnings | NDMA SACHET CAP feed with polygons, all-India and by location | Partial | T (fixtures + live) | In memory only; one source; no history or filters |
+| 19 | Warnings | NDMA SACHET CAP feed with polygons, all-India and by location; alert log with lifecycle (in force, replaced, withdrawn, expired, drill), revision chain, filters (severity, type, status, period, text), detail page with map, data source status page | Verified | T (7 unit/API tests + 60 browser checks, live SACHET) | One source (SACHET); source health is in memory and resets on restart |
 | 20 | Warnings | Push when a warning covers a trip | Partial | T (unit) | Needs HTTPS for push; deduplicated per trip and alert |
 | 21 | Offline | Service worker shell, cached data, offline trip pack, SOS works offline once opened | Partial | T | No "last synced" or stale labels |
 | 22 | Kit | Instamart: match, review, cart, confirm, Cash/UPI, new address, payment status | Blocked | T (stand-in) | Needs Swiggy approval; real tool schemas unverified |

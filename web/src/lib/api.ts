@@ -56,6 +56,25 @@ export interface Alert {
   id: string; event: string; severity: string; urgency: string; certainty: string; headline: string; description: string
   instruction: string; sender: string; area: string; effective: string | null; expires: string | null; sent: string | null
   language: string; polygons?: number[][][]
+  /** CAP message type and Aagah's colour group; the official severity above is never changed */
+  msg_type?: string; level?: 'high' | 'medium' | 'low' | 'unknown'; cap_id?: string; references?: string[]
+  /** lifecycle, present on warnings from the alert log */
+  status?: AlertStatus; replaced_by?: string | null; replaced_how?: string | null; first_seen?: string | null
+  last_seen?: string | null; bbox?: number[] | null
+}
+export type AlertStatus = 'active' | 'updated' | 'cancelled' | 'expired' | 'exercise'
+export interface AlertHistory {
+  total: number; items: Alert[]; days: number; updated: number
+  facets: { status: Record<string, number>; severity: Record<string, number>; event: Record<string, number>; sender: Record<string, number> }
+}
+export interface AlertDetail extends Alert {
+  chain: { id: string; msg_type: string; severity: string; headline: string; sent: string | null; status: AlertStatus; relation: 'earlier' | 'later' }[]
+  source: string; source_url: string | null
+}
+export interface DataSource {
+  key: string; name: string; used_for: string; licence: string; url: string; official: boolean
+  status: 'ok' | 'degraded' | 'down' | 'not_checked'; requests_ok: number; requests_failed: number
+  last_ok: number | null; last_error: string | null; last_error_at: number | null
 }
 export interface SearchHit { kind: 'pin' | 'district' | 'town' | 'place'; label: string; sub: string; ref: string }
 export interface Signals {

@@ -1,6 +1,6 @@
 // Building blocks for destination, plan and trip pages.
 import { Link } from 'react-router-dom'
-import type { Alert, ForecastDay, MonthRow, Place, Weeks, HelpPoint } from '../lib/api'
+import type { Alert, AlertStatus, ForecastDay, MonthRow, Place, Weeks, HelpPoint } from '../lib/api'
 import { useApp } from '../lib/app'
 import { MONTHS, fmtDate, fmtDateTime, KIND_LABEL, HELP_LABEL, weekIndex, weekLabel } from '../lib/format'
 
@@ -93,11 +93,14 @@ export function WarningsList({ alerts, empty }: { alerts: Alert[]; empty: string
   return (
     <ul className="warnings">
       {alerts.map((a) => (
-        <li key={a.id} className={`warning ${a.severity}`}>
-          <span className="ev">{a.event || 'Warning'}</span> <span className="meta">{a.severity}{a.urgency ? `, ${a.urgency.toLowerCase()}` : ''}</span>
+        <li key={a.id} className={`warning ${a.severity}${a.status && a.status !== 'active' ? ' off' : ''}`}>
+          <span className="ev">{a.event || 'Warning'}</span>{' '}
+          <span className="meta">Official severity: <b>{a.severity}</b>{a.urgency ? `, ${a.urgency.toLowerCase()}` : ''}</span>
+          {a.status && <StatusChip status={a.status} />}
           <p>{a.headline}</p>
-          {a.instruction && <p className="small"><b>What to do:</b> {a.instruction}</p>}
-          <p className="meta">{a.area}{a.expires ? `. Until ${fmtDateTime(a.expires)}` : ''}. Issued by {a.sender || 'the authorities'} via NDMA SACHET.</p>
+          {a.instruction && a.status !== 'cancelled' && <p className="small"><b>What to do:</b> {a.instruction}</p>}
+          <p className="meta">{a.area}{a.expires ? `. Until ${fmtDateTime(a.expires)}` : ''}. Issued by {a.sender || 'the authorities'} via NDMA SACHET.{' '}
+            <Link to={`/alerts/${encodeURIComponent(a.id)}`}>Details</Link></p>
         </li>
       ))}
     </ul>
@@ -164,4 +167,11 @@ export function InstamartBadge() {
 export function LevelPill({ level }: { level: string }) {
   const text = level === 'high' ? 'High risk, plan carefully' : level === 'medium' ? 'Some risk, be prepared' : 'Low risk'
   return <span className={`level ${level}`}>{text}</span>
+}
+
+const STATUS_KEY = { active: 'al_st_active', updated: 'al_st_updated', cancelled: 'al_st_cancelled', expired: 'al_st_expired', exercise: 'al_st_exercise' } as const
+
+export function StatusChip({ status }: { status: AlertStatus }) {
+  const { t } = useApp()
+  return <span className={`status-chip st-${status}`}>{t(STATUS_KEY[status])}</span>
 }

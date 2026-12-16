@@ -27,7 +27,9 @@ _http: httpx.AsyncClient | None = None
 def http() -> httpx.AsyncClient:
     global _http
     if _http is None or _http.is_closed:
-        _http = httpx.AsyncClient(timeout=httpx.Timeout(20, connect=10), headers=UA, follow_redirects=True)
+        from .sources import RecordingTransport
+        _http = httpx.AsyncClient(timeout=httpx.Timeout(20, connect=10), headers=UA, follow_redirects=True,
+                                  transport=RecordingTransport())
     return _http
 
 
@@ -140,6 +142,8 @@ async def elevations(points: list[tuple[float, float]]) -> list[float | None]:
 # ---------------------------------------------------------------- official warnings (CAP)
 CAP = '{urn:oasis:names:tc:emergency:cap:1.2}'
 SEVERITY_ORDER = {'Extreme': 4, 'Severe': 3, 'Moderate': 2, 'Minor': 1, 'Unknown': 0}
+# How Aagah groups official severities for colour. The official word is always shown as issued, never changed.
+LEVEL = {'Extreme': 'high', 'Severe': 'high', 'Moderate': 'medium', 'Minor': 'low'}
 
 
 @dataclass
@@ -158,13 +162,18 @@ class Alert:
     expires: str | None
     sent: str | None
     language: str
+    cap_id: str = ''                 # the CAP <identifier>, e.g. IN-1796292301714011_11 (references use it)
+    msg_type: str = 'Alert'          # CAP msgType: Alert, Update or Cancel
+    status: str = 'Actual'           # CAP status: Actual, Exercise, System, Test, Draft
+    references: list = field(default_factory=list)   # identifiers of earlier messages this one updates or cancels
     polygons: list = field(default_factory=list)       # list of [(lat, lon), ...]
     _shapes: list = field(default_factory=list, repr=False)
 
     def public(self, with_shape: bool = False) -> dict:
         d = {k: getattr(self, k) for k in ('id', 'event', 'severity', 'urgency', 'certainty', 'headline',
                                            'description', 'instruction', 'sender', 'area', 'effective', 'expires',
-                                           'sent', 'language')}
+                                           'sent', 'language', 'msg_type', 'references', 'cap_id')}
+        d['level'] = LEVEL.get(self.severity, 'unknown')
         if with_shape:
             d['polygons'] = [[[round(lon, 4), round(lat, 4)] for lat, lon in ring[:: max(1, len(ring) // 300)]]
                              for ring in self.polygons]
@@ -190,8 +199,14 @@ class AlertStore:
         self.updated: float = 0
         self._lock = asyncio.Lock()
 
+    def replaced(self) -> set[str]:
+        """CAP identifiers that a later Update or Cancel refers to: no longer in force as issued."""
+        return {r for a in self.alerts.values() if a.msg_type in ('Update', 'Cancel') for r in a.references if r != a.cap_id}
+
     def active(self) -> list[Alert]:
-        return sorted((a for a in self.alerts.values() if a.active()),
+        gone = self.replaced()
+        return sorted((a for a in self.alerts.values()
+                       if a.active() and a.status == 'Actual' and a.msg_type != 'Cancel' and (not a.cap_id or a.cap_id not in gone)),
                       key=lambda a: (SEVERITY_ORDER.get(a.severity, 0), a.sent or ''), reverse=True)
 
     def at(self, lat: float, lon: float) -> list[Alert]:
@@ -207,6 +222,7 @@ class AlertStore:
                 return 0
             ids = parse_feed(r.text)
             new = [i for i in ids if i not in self.alerts and i not in self.failed]
+            fresh: list[Alert] = []
             sem = asyncio.Semaphore(4)
 
             async def load(ident: str):
@@ -214,10 +230,16 @@ class AlertStore:
                     a = await fetch_alert(ident)
                     if a:
                         self.alerts[ident] = a
+                        fresh.append(a)
                     else:
                         self.failed.add(ident)
 
             await asyncio.gather(*(load(i) for i in new))
+            try:
+                from . import alertlog
+                alertlog.record(fresh, still_listed=set(ids))
+            except Exception:  # noqa: BLE001 - the live list must keep working even if the log cannot be written
+                log.exception('could not save warnings to the alert log')
             for k in [k for k, a in self.alerts.items() if not a.active()]:
                 self.alerts.pop(k, None)
             self.updated = time.time()
@@ -257,7 +279,19 @@ def parse_cap(xml_text: str, ident: str) -> Alert | None:
                  sender=_t(root, 'sender'),
                  area=_t(area, 'areaDesc'), effective=_t(info, 'effective') or _t(info, 'onset') or None,
                  expires=_t(info, 'expires') or None, sent=_t(root, 'sent') or None,
-                 language=_t(info, 'language'), polygons=[p for p in polys if len(p) >= 3])
+                 language=_t(info, 'language'), cap_id=_t(root, 'identifier'), msg_type=_t(root, 'msgType') or 'Alert',
+                 status=_t(root, 'status') or 'Actual', references=parse_references(_t(root, 'references')),
+                 polygons=[p for p in polys if len(p) >= 3])
+
+
+def parse_references(text: str) -> list[str]:
+    """CAP references: space-separated 'sender,identifier,sent' triples. Returns the identifiers."""
+    out = []
+    for triple in text.split():
+        parts = triple.split(',')
+        if len(parts) >= 2 and parts[1]:
+            out.append(parts[1])
+    return out
 
 
 def _parse_ring(text: str) -> list[tuple[float, float]]:

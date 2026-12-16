@@ -44,6 +44,24 @@ The router may offer up to three routes. "Fastest" has the shortest driving time
 goes to the route with the lowest worst level, then fewest high and medium stretches, when it is not the
 fastest; the reason and the extra driving time are shown.
 
+## Official warnings: lifecycle
+
+Each SACHET message is stored as issued (`alert_records`). Its official severity, urgency, certainty, text,
+area and times are never edited. Status is worked out when asked:
+
+| Status | Rule |
+| --- | --- |
+| Drill or test | CAP `status` is not `Actual`. Never shown as a real warning, never used in risk. |
+| Withdrawn | the message is a `Cancel`, or a later `Cancel` lists its CAP identifier in `references` |
+| Replaced | a later `Update` lists its CAP identifier in `references`; the newer message is what counts |
+| Expired | its own `expires` time has passed |
+| In force | none of the above |
+
+Only warnings in force feed the planner, journey check, trip pages and push. Aagah's colour group (Extreme and
+Severe → high, Moderate → medium, Minor → low) sits beside the official word and never replaces it. On 16 Dec
+2026 the live feed held a Himachal avalanche warning issued at 14:34 and updated at 16:34, 16:39 and 16:48;
+before this change all four showed as separate warnings, now only the 16:48 message is in force.
+
 ## Known limits
 - No live road closures, landslides on the road, or traffic (no official feed found).
 - Warnings are those in force at the time of the check; new warnings can be issued later.

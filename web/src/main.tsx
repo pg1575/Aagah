@@ -17,6 +17,8 @@ const Kit = lazy(() => import('./pages/Kit'))
 const Shared = lazy(() => import('./pages/Shared'))
 const Sos = lazy(() => import('./pages/Sos'))
 const Alerts = lazy(() => import('./pages/Alerts'))
+const AlertDetail = lazy(() => import('./pages/AlertDetail'))
+const Sources = lazy(() => import('./pages/Sources'))
 const Account = lazy(() => import('./pages/Account'))
 const SignIn = lazy(() => import('./pages/Account').then((m) => ({ default: m.SignIn })))
 const About = lazy(() => import('./pages/About'))
@@ -40,6 +42,8 @@ const router = createBrowserRouter([
   { path: '/t/:token', element: s(<Shared />) },
   { path: '/sos', element: s(<Sos />) },
   { path: '/alerts', element: s(<Alerts />) },
+  { path: '/alerts/:id', element: s(<AlertDetail />) },
+  { path: '/status', element: s(<Sources />) },
   { path: '/signin', element: s(<SignIn />) },
   { path: '/account', element: s(<Account />) },
   { path: '/about', element: s(<About />) },

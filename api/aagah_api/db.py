@@ -168,6 +168,38 @@ def _migrate() -> None:
             c.exec_driver_sql('CREATE INDEX ix_users_phone ON users (phone)')
 
 
+class AlertRecord(Base):
+    """Every official warning Aagah has seen, kept after it leaves the live feed.
+
+    The official fields are stored exactly as issued and never edited. Only the lifecycle columns change:
+    last_seen, and replaced_by / replaced_how when a later Update or Cancel names this message.
+    """
+    __tablename__ = 'alert_records'
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)          # SACHET feed identifier
+    cap_id: Mapped[str] = mapped_column(String(80), index=True, default='')
+    msg_type: Mapped[str] = mapped_column(String(12), default='Alert')
+    cap_status: Mapped[str] = mapped_column(String(12), default='Actual')
+    references: Mapped[list] = mapped_column(default=list)
+    event: Mapped[str] = mapped_column(String(200), default='')
+    severity: Mapped[str] = mapped_column(String(12), index=True, default='Unknown')
+    urgency: Mapped[str] = mapped_column(String(20), default='')
+    certainty: Mapped[str] = mapped_column(String(20), default='')
+    headline: Mapped[str] = mapped_column(Text, default='')
+    description: Mapped[str] = mapped_column(Text, default='')
+    instruction: Mapped[str] = mapped_column(Text, default='')
+    sender: Mapped[str] = mapped_column(String(200), index=True, default='')
+    area: Mapped[str] = mapped_column(Text, default='')
+    language: Mapped[str] = mapped_column(String(12), default='')
+    sent: Mapped[str | None] = mapped_column(String(40))
+    effective: Mapped[str | None] = mapped_column(String(40))
+    expires: Mapped[str | None] = mapped_column(String(40), index=True)
+    bbox: Mapped[list] = mapped_column(default=list)                         # [min_lon, min_lat, max_lon, max_lat]
+    first_seen: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+    last_seen: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=now)
+    replaced_by: Mapped[str | None] = mapped_column(String(40))
+    replaced_how: Mapped[str | None] = mapped_column(String(12))             # 'updated' or 'cancelled'
+
+
 def init_db() -> None:
     _migrate()
     Base.metadata.create_all(engine)
