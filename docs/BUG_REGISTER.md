@@ -15,10 +15,10 @@
 | BUG-11 | 16 Dec | S3 | Privacy | Phone number and sign-in code written to the server log | dev fallback logged the full number | number masked (code still logged for local testing only) | Fixed (8fe7411) |
 | BUG-12 | 16 Dec | S3 | Family link | Links never expired | no expiry column | expiry, renew, view count | Fixed (ea7d3cf) |
 | BUG-13 | 17 Dec | S3 | Photos | Commons thumbnails blocked by the new security policy | thumbnails served from thumb.wikimedia.org | host allowed in CSP | Fixed (this release) |
+| BUG-15 | 17 Dec | S3 | CI | Docker job failed: container name `a` is too short | typo in the workflow | renamed `aagah-ci`; CI green (api, web, docker) | Fixed |
 | BUG-14 | 17 Dec | S4 | Admin | No way to reach /admin on a phone | link only in the desktop top bar | link on the account page | Fixed (f99b49c) |
 
 ## Open
 | ID | Severity | Area | What | Next step |
 | --- | --- | --- | --- | --- |
 | OPEN-01 | S2 | 3D map | White flashes not yet re-checked on the owner's Mac after BUG-02/03 | owner runs `./run-local.sh`, closes all tabs once, checks; screenshot of `/?debug3d` if seen |
-| OPEN-02 | S3 | Docker | Image build not run in this environment (no Docker daemon) | CI job `docker` runs it on GitHub |

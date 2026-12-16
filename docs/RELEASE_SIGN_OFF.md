@@ -20,7 +20,7 @@ Decision: ship / do not ship. Signed: ______
 ---
 
 ## Release: 17 Dec 2026 (development build, not public)
-- CI: workflow added; api and web jobs reproduced locally; docker job not run locally (no daemon).
+- CI: green on GitHub (api, web, docker).
 - Browser checks: all passing on 17 Dec.
 - Owner's Mac: pending (OPEN-01).
 - Decision: fine for local testing by the owner; **not ready for the public** until hosting, SMTP, HTTPS,

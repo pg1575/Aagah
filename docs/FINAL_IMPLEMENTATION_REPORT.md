@@ -31,7 +31,7 @@ page.
 | 16 | Images from licensed sources | Done | 4 tests; live Commons: 15 shown, 2 refused (FAL, GFDL) | Wikimedia Commons only; licence read per file; credit on every photo; manifest |
 | 17 | UI polish | Done | screenshots both themes, phone | new pages follow tokens; admin reachable on phones |
 | 18 | Security | Done | tests; CSP check of every page | CSP, frame and HSTS headers; dependency advisories in shipped code fixed (MapLibre 5.24.2, React Router 7.18.8, Vite 6.4.6); `SECURITY.md` |
-| 19 | CI and deploy docs | Done | CI api and web jobs reproduced locally | `.github/workflows/ci.yml` (tests, build, secret grep, Docker build + health); `DEPLOYMENT.md`, `INCIDENT_RESPONSE.md`, `BACKUP_AND_RESTORE.md` |
+| 19 | CI and deploy docs | Done | GitHub Actions green on 17 Dec: api, web, docker (image builds and answers /api/health) | `.github/workflows/ci.yml` (tests, build, secret grep, Docker build + health); `DEPLOYMENT.md`, `INCIDENT_RESPONSE.md`, `BACKUP_AND_RESTORE.md` |
 | 20 | QA docs | Done | — | `QA_MASTER_TEST_PLAN.md`, `EDGE_CASE_TEST_CASES.md`, `BUG_REGISTER.md` (14 fixed, 2 open), `REGRESSION_TEST_PLAN.md`, `RELEASE_SIGN_OFF.md` |
 | 21 | 3D map white flashes | Fixed in code; awaiting owner's check | browser (context loss, clicks, resize, switch) | root cause on the owner's Mac: the web app had never been rebuilt (BUG-02) and the old service worker stayed (BUG-03) |
 
@@ -41,8 +41,6 @@ not filtered (S1); check-in and SOS screens claiming emails were sent when no ma
 stored time shown 5h30m off (S2); the owner's Mac never receiving any fix (S1).
 
 ## Not verified here, and why
-- Docker image build: no Docker daemon in this environment. The CI `docker` job builds it and checks
-  `/api/health`. The web stage was reproduced from committed files only.
 - Real email, SMS and push delivery: no SMTP, MSG91 or real phone here. The code reports honest statuses;
   delivery must be checked once the providers are set up.
 - The owner's Mac and an Android phone: manual checks in `RELEASE_SIGN_OFF.md`.
