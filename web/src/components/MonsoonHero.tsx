@@ -29,26 +29,49 @@ function loadNames() {
   return namesCache
 }
 
+// Asked once per page load. Each probe creates a real WebGL context, and Chrome keeps at most 16: probing on every
+// render (every mouse move re-renders) made Chrome drop the oldest context, which was the 3D map itself. That was
+// the white flash, and after four rebuilds the flat map. The probe context is released straight away.
+let webglSupport: boolean | null = null
 function webglOK(): boolean {
+  if (webglSupport !== null) return webglSupport
   try {
     const c = document.createElement('canvas')
-    return Boolean(c.getContext('webgl2') || c.getContext('webgl'))
-  } catch { return false }
+    const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null
+    webglSupport = Boolean(gl)
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  } catch { webglSupport = false }
+  return webglSupport
 }
 
-function drawFlat(canvas: HTMLCanvasElement, d: SceneData, metric: Metric, week: number, focus: number | null, theme: Theme) {
+type Insets = { left: number; top: number; right: number; bottom: number }
+
+// The flat map: drawn sharp at the screen's resolution, as small tiles, inside the area not covered by text or controls.
+function drawFlat(canvas: HTMLCanvasElement, d: SceneData, metric: Metric, week: number, focus: number | null, theme: Theme, ins: Insets) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  canvas.width = 135; canvas.height = 129
-  ctx.fillStyle = FLAT_BG[theme].bg; ctx.fillRect(0, 0, 135, 129)
+  const W = canvas.clientWidth || 1, H = canvas.clientHeight || 1
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr)
+  let L = ins.left, T = ins.top, R = W - ins.right, B = H - ins.bottom
+  if (R - L < 260) { L = 0; R = W }
+  if (B - T < 200) { T = 0; B = H }
+  const cols = 136, rows = 130
+  const size = Math.max(2, Math.floor(Math.min((R - L) / cols, (B - T) / rows) * dpr))
+  const gap = size >= 5 ? 1 : 0
+  const ox = Math.round(L * dpr + ((R - L) * dpr - cols * size) / 2), oy = Math.round(T * dpr + ((B - T) * dpr - rows * size) / 2)
+  ctx.fillStyle = FLAT_BG[theme].bg; ctx.fillRect(0, 0, canvas.width, canvas.height)
   const ramp = LEGEND[theme][metric]
   const w = Math.floor(week) % 52
   for (let c = 0; c < d.n; c++) {
     const v = d.shown[metric][c * 52 + w]
     ctx.fillStyle = v < 5 ? FLAT_BG[theme].zero : v < 35 ? ramp[0] : v < 65 ? ramp[1] : ramp[2]
-    ctx.fillRect(d.j[c], 128 - d.i[c], 1, 1)
+    ctx.fillRect(ox + d.j[c] * size, oy + (128 - d.i[c]) * size, size - gap, size - gap)
   }
-  if (focus != null) { ctx.fillStyle = '#e8a317'; ctx.fillRect(d.j[focus] - 1, 127 - d.i[focus], 3, 3) }
+  if (focus != null) {
+    ctx.fillStyle = '#e8a317'
+    ctx.beginPath(); ctx.arc(ox + (d.j[focus] + .5) * size, oy + (128.5 - d.i[focus]) * size, Math.max(4, size * 1.6), 0, Math.PI * 2); ctx.fill()
+  }
 }
 
 export interface HeroProps {
@@ -62,6 +85,24 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
   const { t, lite, theme } = useApp()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const flatRef = useRef<HTMLCanvasElement>(null)
+  const heroRef = useRef<HTMLElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const copyRef = useRef<HTMLDivElement>(null)
+  const railRef = useRef<HTMLDivElement>(null)
+  // What covers the 3D canvas: the text on the left (wide screens), the top bar and the rail at the bottom.
+  const insets = useCallback(() => {
+    const stage = stageRef.current?.getBoundingClientRect()
+    if (!stage) return { left: 0, top: 0, right: 0, bottom: 0 }
+    const wide = window.innerWidth >= 900
+    const copy = copyRef.current?.getBoundingClientRect()
+    const rail = railRef.current?.getBoundingClientRect()
+    return {
+      left: wide && copy ? copy.right - stage.left + 24 : 0,
+      top: wide ? 84 : 12,                       // the top bar
+      right: wide ? 24 : 8,
+      bottom: wide && rail ? stage.bottom - rail.top + 8 : 8,
+    }
+  }, [])
   const sceneRef = useRef<MonsoonScene | null>(null)
   const [data, setData] = useState<SceneData | null>(null)
   const [names, setNames] = useState<{ names: string[]; cell: number[] } | null>(null)
@@ -91,6 +132,7 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
     let scene: MonsoonScene | null = null
     let gone = false
     let auto = 0
+    let ro: ResizeObserver | null = null
     const onResize = () => scene?.resize()
     import('../three/MonsoonScene').then(({ MonsoonScene }) => {
       if (gone || !canvasRef.current) return
@@ -103,6 +145,7 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
           onPick: (cell) => pickCell(cell),
           onLost: () => setRebuild((n) => n + 1),
           lowPower: rebuild > 0,
+          insets,
         })
       } catch {
         setFailed(true)
@@ -112,10 +155,17 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
       scene.setWeek(week)
       scene.setMetric(metric)
       window.addEventListener('resize', onResize)
+      // text and rail sizes change once web fonts arrive and when the rail wraps: frame again
+      document.fonts?.ready.then(() => scene?.resize()).catch(() => undefined)
+      if (typeof ResizeObserver !== 'undefined') {
+        ro = new ResizeObserver(() => scene?.resize())
+        if (copyRef.current) ro.observe(copyRef.current)
+        if (railRef.current) ro.observe(railRef.current)
+      }
       if (!reduced) auto = window.setTimeout(() => { setPlaying(true) }, 1800)
       setSceneReady((n) => n + 1)
     }).catch(() => setFailed(true))
-    return () => { gone = true; window.clearTimeout(auto); window.removeEventListener('resize', onResize); scene?.dispose(); sceneRef.current = null }
+    return () => { gone = true; window.clearTimeout(auto); ro?.disconnect(); window.removeEventListener('resize', onResize); scene?.dispose(); sceneRef.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, use3d, rebuild])
   useEffect(() => { if (rebuild > 3) setFailed(true) }, [rebuild])   // keeps failing: show the flat map
@@ -145,8 +195,12 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
 
   // flat fallback (battery-light mode or no WebGL)
   useEffect(() => {
-    if (!use3d && data && flatRef.current) drawFlat(flatRef.current, data, metric, week, target?.cell ?? null, theme)
-  }, [use3d, data, metric, week, target, theme])
+    if (use3d || !data) return
+    const draw = () => { if (flatRef.current) drawFlat(flatRef.current, data, metric, week, target?.cell ?? null, theme, insets()) }
+    draw()
+    window.addEventListener('resize', draw)
+    return () => window.removeEventListener('resize', draw)
+  }, [use3d, data, metric, week, target, theme, insets])
   useEffect(() => {
     if (use3d || !playing) return
     const id = window.setInterval(() => setWeek((w) => (w + 1) % 52), 450)
@@ -183,9 +237,9 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
   const href = target ? (target.place_id ? `/p/${target.place_id}` : `/d/${target.pin}`) : '#'
 
   return (
-    <section className="hero" aria-label="India's weather through the year">
-      {children && <div className="hero-copy">{children}</div>}
-      <div className="hero-stage">
+    <section ref={heroRef} className="hero" aria-label="India's weather through the year">
+      {children && <div ref={copyRef} className="hero-copy">{children}</div>}
+      <div ref={stageRef} className="hero-stage">
       {use3d ? <canvas key={rebuild} ref={canvasRef} className="scene" aria-label="3D map of India: one column per 25 km square, height shows the chosen weather measure for the selected week" />
         : <canvas ref={flatRef} className="flat" aria-label="Map of India coloured by the chosen weather measure" />}
       {use3d && <p className="scene-note">{t('scene_hint')}</p>}
@@ -230,7 +284,7 @@ export function MonsoonHero({ children, focus = null, onCloseFocus, tripWeeks }:
       )}
       </div>
 
-      <div className="rail">
+      <div ref={railRef} className="rail">
         <div className="rail-inner">
           <div className="rail-top">
             <div>

@@ -66,6 +66,19 @@ def _plain(value: str) -> str:
     return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', value or ''))).strip()[:300]
 
 
+def clean_artist(text: str) -> str:
+    """Commons author fields are free text. Keep the names: drop talk links, file names and boilerplate."""
+    t = _plain(text)
+    m = re.match(r'No machine-readable author provided\.\s*(.+?)\s+assumed', t, re.I)
+    if m:
+        t = m.group(1)
+    t = re.sub(r'\(\s*talk\s*\)', '', t, flags=re.I)
+    t = re.sub(r'^[^:]*\.(jpe?g|png|tiff?|webp|gif|svg)\s*:\s*', '', t, flags=re.I)   # "File_name.jpg : Author"
+    t = re.sub(r'\s*;\s*', '; ', t)
+    t = re.sub(r'\s+', ' ', t).strip(' ;,.')
+    return t[:120] or 'Unknown author'
+
+
 def judge(file: str, info: dict | None) -> dict:
     """Turn one Commons imageinfo record into what we store. Pure: easy to test."""
     if not info:
@@ -75,7 +88,7 @@ def judge(file: str, info: dict | None) -> dict:
     short = _plain(get('LicenseShortName'))
     restrictions = _plain(get('Restrictions'))
     out = {'file': file, 'licence': short, 'licence_url': get('LicenseUrl') or '',
-           'artist': _plain(get('Artist')) or 'Unknown author', 'credit': _plain(get('Credit')),
+           'artist': clean_artist(get('Artist')), 'credit': _plain(get('Credit')),
            'page_url': info.get('descriptionurl', ''), 'thumb_url': info.get('thumburl') or '',
            'width': info.get('thumbwidth'), 'height': info.get('thumbheight')}
     if not is_free(short):
@@ -114,8 +127,8 @@ async def lookup(files: list[str]) -> dict[str, dict]:
 
 def _row_json(m: dict) -> dict:
     return {'file': m['file'], 'thumb_url': m['thumb_url'], 'width': m['width'], 'height': m['height'],
-            'artist': m['artist'], 'licence': m['licence'], 'licence_url': m['licence_url'], 'page_url': m['page_url'],
-            'credit_line': f"Photo: {m['artist']}, {m['licence']}, via Wikimedia Commons"}
+            'artist': clean_artist(m['artist']), 'licence': m['licence'], 'licence_url': m['licence_url'], 'page_url': m['page_url'],
+            'credit_line': f"Photo: {clean_artist(m['artist'])}, {m['licence']}, via Wikimedia Commons"}
 
 
 _COLS = ('file', 'ok', 'reason', 'licence', 'licence_url', 'artist', 'credit', 'page_url', 'thumb_url', 'width', 'height')

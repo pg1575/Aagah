@@ -295,6 +295,7 @@ def _add_missing_columns() -> None:
 
 
 def init_db() -> None:
+    from . import images  # noqa: F401  (registers the image_meta table)
     _migrate()
     Base.metadata.create_all(engine)
     _add_missing_columns()

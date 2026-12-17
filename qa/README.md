@@ -13,6 +13,7 @@ qa/run_browser_checks.sh            # QA_BASE=http://localhost:8000 by default; 
 
 | Script | What it checks |
 | --- | --- |
+| gl_contexts.py | 300 hovers, clicks and page changes create no extra WebGL contexts and lose none (the real cause of the white flashes) |
 | map_and_plan.py | 3D map survives a lost graphics context and 12 page round trips; plan form kept after going back |
 | map_clicks.py | clicking places and scrolling on the 3D map, no context loss |
 | map_switch.py | ?debug3d panel, flat/3D switch, choice remembered |

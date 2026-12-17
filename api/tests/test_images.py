@@ -3,11 +3,17 @@ import asyncio
 import json
 
 import httpx
+import pytest
 
 from aagah_api import db, images, live
 from conftest import FIX
 
 RESP = json.loads((FIX / 'commons_imageinfo.json').read_text())
+
+
+@pytest.fixture(autouse=True)
+def _db():
+    db.init_db()      # the app does this at start-up; these tests may run without the app
 
 
 def test_licence_rules():
@@ -73,3 +79,11 @@ def test_api_and_manifest(client, monkeypatch):
     assert any(x['file'] == 'Free photo.jpg' for x in m['shown'])
     assert any(x['file'] == 'Nc photo.jpg' for x in m['refused'])
     assert 'CC BY-SA' in m['rule']
+
+
+def test_artist_cleaning():
+    assert images.clean_artist('Taj_Mahal,_Agra,_India_edit2.jpg : Yann ; edited by King of Hearts derivative work: Jbarta ( talk )') \
+        == 'Yann; edited by King of Hearts derivative work: Jbarta'
+    assert images.clean_artist('No machine-readable author provided. Soman assumed (based on copyright claims).') == 'Soman'
+    assert images.clean_artist('<a href="x">Asha</a>') == 'Asha'
+    assert images.clean_artist('') == 'Unknown author'

@@ -71,6 +71,8 @@ export interface SceneOptions {
   onLost?: () => void
   /** after a dropped context: draw at 1x to ask less of the GPU */
   lowPower?: boolean
+  /** space (px) on each side of the canvas that is covered by text or controls; India is fitted into the rest */
+  insets?: () => { left: number; top: number; right: number; bottom: number }
 }
 
 export class MonsoonScene {
@@ -116,7 +118,9 @@ export class MonsoonScene {
   private cur = { tx: 0, ty: 0, tz: 4, r: 190, phi: 0.92, theta: 0.12 }
   private want = { tx: 0, ty: 0, tz: 4, r: 190, phi: 0.92, theta: 0.12 }
   private homeTx = 0
+  private homeTz = 4
   private homeR = 190
+  private ext = { minX: -70, maxX: 70, minZ: -64, maxZ: 64 }
   private drag: { x: number; y: number; theta: number; phi: number; moved: boolean } | null = null
   private observer: IntersectionObserver
   private tmpM = new THREE.Matrix4()
@@ -147,6 +151,13 @@ export class MonsoonScene {
   constructor(private canvas: HTMLCanvasElement, data: SceneData, opts: SceneOptions) {
     this.data = data
     this.opts = opts
+    // the map's real extent, for framing
+    for (let c = 0, v = new THREE.Vector3(); c < data.n; c++) {
+      cellPosition(data, c, v)
+      if (c === 0) this.ext = { minX: v.x, maxX: v.x, minZ: v.z, maxZ: v.z }
+      this.ext.minX = Math.min(this.ext.minX, v.x); this.ext.maxX = Math.max(this.ext.maxX, v.x)
+      this.ext.minZ = Math.min(this.ext.minZ, v.z); this.ext.maxZ = Math.max(this.ext.maxZ, v.z)
+    }
     const mobile = Math.min(window.innerWidth, window.innerHeight) < 700
     // Retina screens are sharp enough without multisampling, which multiplies GPU memory; a big 2x canvas with
     // 4x multisampling is what gets a context dropped on Macs under memory pressure.
@@ -250,7 +261,7 @@ export class MonsoonScene {
   focus(cell: number | null, distance = 60) {
     this.focusCell = cell
     if (cell == null) {
-      Object.assign(this.want, { tx: this.homeTx, ty: 0, tz: 4, r: this.opts.compact ? 150 : this.homeR, phi: 0.92 })
+      Object.assign(this.want, { tx: this.homeTx, ty: 0, tz: this.homeTz, r: this.opts.compact ? 150 : this.homeR, phi: 0.92 })
       this.beacon.visible = false
     } else {
       const p = cellPosition(this.data, cell, this.tmpV)
@@ -271,20 +282,45 @@ export class MonsoonScene {
     DIAG.resizes += 1
     DIAG.buffer = `${this.renderer.domElement.width}×${this.renderer.domElement.height} @${this.renderer.getPixelRatio().toFixed(2)}`
     this.camera.aspect = w / h
-    // keep India in frame on tall phone screens
     const aspect = w / h
-    this.camera.fov = (this.opts.compact ? 38 : 32) * (aspect < 1 ? 1.4 : aspect < 1.3 ? 1.15 : 1)
-    this.camera.updateProjectionMatrix()
-    this.homeTx = !this.opts.compact && aspect > 1.25 && w > 900 ? -40 : 0
-    this.homeR = aspect < 1 ? 142 : aspect < 1.3 ? 200 : 198
+    if (this.opts.compact) {
+      this.camera.fov = 38 * (aspect < 1 ? 1.4 : aspect < 1.3 ? 1.15 : 1)
+      this.camera.clearViewOffset()
+      this.camera.updateProjectionMatrix()
+    } else {
+      this.fitHome(w, h)
+    }
     if (this.focusCell == null) {
       this.want.tx = this.homeTx
+      this.want.tz = this.homeTz
       if (!this.opts.compact) this.want.r = this.homeR
-      if (!this.started) { this.cur.tx = this.homeTx; this.cur.r = this.want.r }
+      if (!this.started) { this.cur.tx = this.homeTx; this.cur.tz = this.homeTz; this.cur.r = this.want.r }
     }
     this.loop()
     // setSize empties the drawing buffer: draw again now rather than waiting for the next frame
     if (this.started && !this.lost) this.renderer.render(this.scene, this.camera)
+  }
+
+  /** Frame all of India inside the part of the canvas not covered by the page's text and controls. */
+  private fitHome(w: number, h: number) {
+    const ins = this.opts.insets?.() ?? { left: 0, top: 0, right: 0, bottom: 0 }
+    let L = Math.max(0, ins.left), T = Math.max(0, ins.top), R = w - Math.max(0, ins.right), B = h - Math.max(0, ins.bottom)
+    if (R - L < 260) { L = 0; R = w }            // too narrow beside the text: use the full width behind it
+    if (B - T < 200) { T = 0; B = h }
+    const fov = 32
+    this.camera.fov = fov
+    const e = this.ext
+    const spanX = e.maxX - e.minX + 6, spanZ = e.maxZ - e.minZ + 6
+    // On screen the map is tilted (phi 0.92): its depth shrinks to about 0.6 of its width-scale, columns included.
+    const px = Math.min(((R - L) * 0.94) / spanX, ((B - T) * 0.94) / (spanZ * 0.6))   // pixels per map unit
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(fov / 2))
+    this.homeR = Math.min(900, Math.max(90, h / (px * 2 * tanHalf)))
+    this.homeTx = (e.minX + e.maxX) / 2
+    this.homeTz = (e.minZ + e.maxZ) / 2 + 4
+    // shift the picture so the map's centre lands in the middle of the free area
+    const cx = (L + R) / 2, cy = (T + B) / 2
+    this.camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h)
+    this.camera.updateProjectionMatrix()
   }
 
   dispose() {
@@ -392,6 +428,10 @@ export class MonsoonScene {
     }
     const { tx, ty, tz, r, phi, theta } = this.cur
     this.camera.position.set(tx + r * Math.sin(phi) * Math.sin(theta), ty + r * Math.cos(phi), tz + r * Math.sin(phi) * Math.cos(theta))
+    // fog follows the camera distance, so a far camera (small or narrow screens) never fogs India away
+    this.fog.near = r * 0.85
+    this.fog.far = r * 2.2 + 60
+    if (this.camera.far < r * 3) { this.camera.far = r * 3; this.camera.updateProjectionMatrix() }
     this.camera.up.copy(UP)
     this.camera.lookAt(tx, ty, tz)
     if (this.beacon.visible) {

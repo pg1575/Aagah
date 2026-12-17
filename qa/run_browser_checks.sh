@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/browser"
 export QA_BASE="${QA_BASE:-http://localhost:8000}" QA_OUT="${QA_OUT:-$(pwd)/../../qa-out}"
-for s in map_and_plan map_clicks map_switch journey alerts safety admin_reports csp hindi photos; do
+for s in gl_contexts map_and_plan map_clicks map_switch journey alerts safety admin_reports csp hindi photos; do
   echo "== $s"
   out=$(python3 "$s.py" 2>&1) || { echo "$out"; echo "FAILED: $s"; exit 1; }
   echo "$out" | tail -4

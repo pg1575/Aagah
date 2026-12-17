@@ -46,7 +46,7 @@ Owner: pg1575. Users are Indian travellers; the UI is English and Hindi.
 cd web && npm ci && npm run build          # the API serves web/dist
 cd api && python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 cd api && uvicorn aagah_api.main:app --port 8000      # http://localhost:8000
-cd api && pytest -q                         # 60 tests; live services replaced by fixtures in api/tests/fixtures
+cd api && pytest -q                         # 61 tests; live services replaced by fixtures in api/tests/fixtures
 python -m stub_server.instamart_stub        # from repo root, for the trip kit (http://127.0.0.1:8765)
 cd web && npm run dev                       # http://localhost:5173, proxies /api to :8000
 qa/run_browser_checks.sh                    # browser checks against a running server (see qa/README.md)
@@ -77,11 +77,11 @@ scripted stand-in only), trips, family links, check-ins, SOS with ~129k OpenStre
 push, trip kit with UPI and new addresses (against the stub only), phone/Google/email sign-in, Hindi, Android TWA.
 
 Open issues:
-- The 3D home map flashed white on a Retina Mac in Chrome. The owner's Mac had never rebuilt `web/dist` after the
-  first clone (`cd web` failed from inside `api/`) and the service worker kept the old build; both fixed
-  (run-local.sh; skipWaiting + clientsClaim; build stamp in the footer). Map hardening: no MSAA on high DPI, ~5 MP
-  buffer cap, preserveDrawingBuffer, redraw after resize, tooltip always mounted, rebuild after context loss, flat
-  map after 4 losses, user switch "Show flat map". If it persists, ask for a screenshot of `/?debug3d`.
+- 3D home map white flashes: root cause was a WebGL support probe running on every render (every mouse move),
+  each creating a context until Chrome killed the map's (BUG-16). Never create WebGL contexts in render paths;
+  `qa/browser/gl_contexts.py` guards this. Also: the owner's Mac had never rebuilt `web/dist` (use run-local.sh).
+- Home framing: `MonsoonScene.fitHome` fits India into the area not covered by text/rail (insets from
+  MonsoonHero) using `camera.setViewOffset`; fog follows camera distance.
 - Swiggy's real `get_payment_options`, `check_payment_status` and `create_address` argument names are guessed
   from the stub; verify against Swiggy's tool schemas in staging.
 

@@ -1,6 +1,7 @@
 // Building blocks for destination, plan and trip pages.
 import { Link } from 'react-router-dom'
 import type { Alert, AlertStatus, ForecastDay, MonthRow, Place, Weeks, HelpPoint } from '../lib/api'
+import { useState } from 'react'
 import { useApp } from '../lib/app'
 import { usePhotos } from './Photos'
 import { MONTHS, fmtDate, fmtDateTime, KIND_LABEL, HELP_LABEL, weekIndex, weekLabel } from '../lib/format'
@@ -110,12 +111,13 @@ export function WarningsList({ alerts, empty }: { alerts: Alert[]; empty: string
 
 export function PlaceGrid({ places, showDistance = true }: { places: Place[]; showDistance?: boolean }) {
   const photos = usePhotos(places.filter((p) => p.image).map((p) => p.id))
+  const [broken, setBroken] = useState<Set<string>>(() => new Set())
   return (
     <div className="places">
       {places.map((p) => (
-        <Link key={p.id} to={`/p/${p.id}`} className={`place${photos[p.id] ? ' has-photo' : ''}`}>
-          {photos[p.id] && <img className="place-thumb" src={photos[p.id]!.thumb_url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
-            onError={(e) => { e.currentTarget.style.display = 'none' }} />}
+        <Link key={p.id} to={`/p/${p.id}`} className={`place${photos[p.id] && !broken.has(p.id) ? ' has-photo' : ''}`}>
+          {photos[p.id] && !broken.has(p.id) && <img className="place-thumb" src={photos[p.id]!.thumb_url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+            onError={() => setBroken((b) => new Set(b).add(p.id))} />}
           <span className="kind">{KIND_LABEL[p.kind] ?? p.kind}</span>
           <span className="name">{p.name}</span>
           {p.heritage?.includes('World Heritage') && <span className="unesco">UNESCO World Heritage</span>}
@@ -124,7 +126,10 @@ export function PlaceGrid({ places, showDistance = true }: { places: Place[]; sh
             {showDistance && p.distance_km != null ? `${p.distance_km} km away · ` : `${p.district}, ${p.state} · `}
             {p.best_months?.length ? `Best: ${p.best_months.slice(0, 4).join(', ')}` : p.elevation ? `${Math.round(p.elevation)} m` : ''}
           </span>
-          {photos[p.id] && <span className="photo-credit">Photo: {photos[p.id]!.artist}, {photos[p.id]!.licence}, Wikimedia Commons</span>}
+          {photos[p.id] && !broken.has(p.id) && (
+            <span className="photo-credit" title={`Photo: ${photos[p.id]!.artist}, ${photos[p.id]!.licence}, via Wikimedia Commons`}>
+              Photo: {shortName(photos[p.id]!.artist)}, {photos[p.id]!.licence}, Wikimedia Commons
+            </span>)}
         </Link>
       ))}
     </div>
@@ -179,4 +184,10 @@ const STATUS_KEY = { active: 'al_st_active', updated: 'al_st_updated', cancelled
 export function StatusChip({ status }: { status: AlertStatus }) {
   const { t } = useApp()
   return <span className={`status-chip st-${status}`}>{t(STATUS_KEY[status])}</span>
+}
+
+/** The first author's name, short enough for a card; the full credit is on the place page. */
+function shortName(artist: string): string {
+  const first = artist.split(/;|, edited by| derivative work/i)[0].trim()
+  return first.length > 40 ? `${first.slice(0, 38)}…` : first
 }

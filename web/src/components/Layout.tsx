@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useApp } from '../lib/app'
-import { IconBag, IconCompass, IconHome, IconMoon, IconRoute, IconSos, IconSun } from './icons'
+import { IconBag, IconBell, IconCompass, IconHome, IconMoon, IconRoute, IconSos, IconSun } from './icons'
 
 export function useOnline() {
   const [on, setOn] = useState(navigator.onLine)
@@ -57,8 +57,9 @@ export function BottomNav() {
   return (
     <nav className="bottomnav" aria-label="Main">
       <NavLink to="/" end><IconHome />{t('nav_home')}</NavLink>
-      <NavLink to="/explore"><IconCompass />{t('nav_explore')}</NavLink>
-      <NavLink to="/plan"><IconRoute />{t('nav_plan')}</NavLink>
+      <NavLink to="/plan"><IconCompass />{t('nav_plan')}</NavLink>
+      <NavLink to="/journey"><IconRoute />{t('nav_journey_short')}</NavLink>
+      <NavLink to="/alerts"><IconBell />{t('nav_alerts')}</NavLink>
       <NavLink to="/trips"><IconBag />{t('nav_trips')}</NavLink>
       <NavLink to="/sos" className="sos"><IconSos />{t('nav_sos')}</NavLink>
     </nav>
